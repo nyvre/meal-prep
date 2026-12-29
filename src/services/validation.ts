@@ -29,7 +29,7 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
       else m.ingredients.forEach((ing, ii) => {
         const ip = `${mp}.ingredients[${ii}]`;
         if (!obj(ing)) { add(ip, 'Each ingredient must be an object.'); return; }
-        if (typeof ing.productId !== 'string' || !/^[a-z0-9][a-z0-9-]*$/.test(ing.productId)) add(`${ip}.productId`, 'Use lowercase letters, numbers, and hyphens for the product ID.');
+        if (typeof ing.productId !== 'string') add(`${ip}.productId`, 'Product ID must be a string.');
         if (typeof ing.name !== 'string' || !ing.name.trim()) add(`${ip}.name`, 'A product name is required.');
         if (typeof ing.quantity !== 'number' || !Number.isFinite(ing.quantity) || ing.quantity <= 0) add(`${ip}.quantity`, 'Quantity must be a number greater than zero.');
         if (!units.includes(ing.unit as Unit)) add(`${ip}.unit`, `Allowed units: ${units.join(', ')}.`);
