@@ -1,0 +1,13 @@
+{
+  "name": "Tydzień na dobry początek",
+  "weekStartsOn": "2026-12-28",
+  "days": [
+    {"date":"2026-12-28","meals":{"breakfast":{"name":"Owsianka z jabłkiem","ingredients":[{"productId":"oats","name":"Płatki owsiane","quantity":70,"unit":"g"},{"productId":"milk","name":"Mleko","quantity":200,"unit":"ml"},{"productId":"apple","name":"Jabłko","quantity":1,"unit":"szt."}],"instructions":["Gotuj płatki z mlekiem przez 5 minut.","Dodaj pokrojone jabłko."],"preparationMinutes":10,"nutrition":{"calories":390,"protein":14,"carbohydrates":62,"fat":9}},"lunch":{"name":"Kurczak z ryżem","ingredients":[{"productId":"chicken","name":"Pierś z kurczaka","quantity":500,"unit":"g"},{"productId":"rice","name":"Ryż","quantity":150,"unit":"g"}],"instructions":["Ugotuj ryż.","Usmaż kurczaka i podaj z ryżem."],"preparationMinutes":30,"nutrition":{"calories":620,"protein":48,"carbohydrates":70,"fat":14}},"dinner":null}},
+    {"date":"2026-12-29","meals":{"breakfast":null,"lunch":{"name":"Sałatka z kurczakiem","ingredients":[{"productId":"chicken","name":"Pierś z kurczaka","quantity":300,"unit":"g"},{"productId":"tomato","name":"Pomidor","quantity":2,"unit":"szt."}],"instructions":["Usmaż kurczaka.","Pokrój pomidory i wymieszaj."],"preparationMinutes":20,"nutrition":{"calories":410,"protein":38,"carbohydrates":12,"fat":20}},"dinner":null}},
+    {"date":"2026-12-30","meals":{"breakfast":null,"lunch":null,"dinner":null}},
+    {"date":"2026-12-31","meals":{"breakfast":null,"lunch":null,"dinner":null}},
+    {"date":"2027-01-01","meals":{"breakfast":null,"lunch":null,"dinner":null}},
+    {"date":"2027-01-02","meals":{"breakfast":null,"lunch":null,"dinner":null}},
+    {"date":"2027-01-03","meals":{"breakfast":null,"lunch":null,"dinner":null}}
+  ]
+}
