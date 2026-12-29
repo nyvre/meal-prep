@@ -15,7 +15,8 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
   const seenProducts = new Map<string,string>();
   if (Array.isArray(input.days)) input.days.forEach((day, di) => {
     const p = `$.days[${di}]`;
-    if (!obj(day)) { add(p, 'Each day must be an object.'); return; }
+    if (day === null) return;
+    if (!obj(day)) { add(p, 'Each day must be an object or null.'); return; }
     if (!validDate(day.date)) add(`${p}.date`, 'Use a date in YYYY-MM-DD format.');
     else if (validDate(input.weekStartsOn) && Date.parse(`${day.date}T00:00Z`) !== Date.parse(`${input.weekStartsOn}T00:00Z`) + di * 86400000) add(`${p}.date`, 'Dates must be consecutive, starting at weekStartsOn.');
     if (!obj(day.meals)) { add(`${p}.meals`, 'A meals object is required.'); return; }
