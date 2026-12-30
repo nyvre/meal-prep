@@ -7,5 +7,8 @@ export type MealSlot = string;
 export interface Day { date: string; meals: Record<MealSlot, Meal | null> }
 export interface MealPlan { name: string; weekStartsOn: string; days: (Day | null)[] }
 export interface StoredPlan { id: string; plan: MealPlan; shopping: Record<string, number>; importedAt: number }
-export interface Settings { activePlanId: string | null; language: 'en' }
+export interface Settings { activePlanId: string | null; language: 'en'; pantryInitializedOn?: string; pantryLegacyUnsupportedIds?: string[]; pantryLegacySourcePlanId?: string }
 export const DEFAULT_MEAL_SLOTS = ['breakfast', 'dinner', 'supper'] as const;
+
+export interface PantryItem { productId: string; quantity: number; updatedAt: number }
+export interface ConsumedDay { date: string; planId: string; deductions: Record<string, number>; processedAt: number }

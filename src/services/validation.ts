@@ -1,17 +1,20 @@
 import { PRODUCT_CATEGORIES, type MealPlan, type ProductCategory, type Unit } from '../types/mealPlan';
+import { PRODUCT_BY_ID, toCatalogQuantity } from '../data/products';
 const units: Unit[] = ['g','kg','ml','l','pcs','tsp','tbsp'];
 type Issue = { path: string; message: string };
+export type PlanWarning = { path: string; message: string; productId: string };
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
-export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Issue[] } {
-  const errors: Issue[] = [];
+export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Issue[]; warnings: PlanWarning[] } {
+  const errors: Issue[] = [], warnings: PlanWarning[] = [];
   const add = (path: string, message: string) => errors.push({ path, message });
-  if (!obj(input)) return { errors: [{ path: '$', message: 'The plan must be a JSON object.' }] };
+  if (!obj(input)) return { errors: [{ path: '$', message: 'The plan must be a JSON object.' }], warnings };
   for (const k of ['name','weekStartsOn','days']) if (!(k in input)) add(`$.${k}`, 'This field is required.');
   if (typeof input.name !== 'string' || !input.name.trim()) add('$.name', 'Enter a plan name.');
   const validDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0,10) === v;
   if (!validDate(input.weekStartsOn)) add('$.weekStartsOn', 'Use a date in YYYY-MM-DD format.');
   if (!Array.isArray(input.days) || input.days.length !== 7) add('$.days', 'The plan must contain exactly 7 days.');
   const seenProducts = new Map<string,{name:string;category?:ProductCategory}>();
+  const unknownProducts = new Set<string>();
   if (Array.isArray(input.days)) input.days.forEach((day, di) => {
     const p = `$.days[${di}]`;
     if (day === null) return;
@@ -36,12 +39,13 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
       else m.ingredients.forEach((ing, ii) => {
         const ip = `${mp}.ingredients[${ii}]`;
         if (!obj(ing)) { add(ip, 'Each ingredient must be an object.'); return; }
-        if (typeof ing.productId !== 'string') add(`${ip}.productId`, 'Product ID must be a string.');
+        if (typeof ing.productId !== 'string' || !ing.productId.trim()) add(`${ip}.productId`, 'Product ID must be a non-empty string.');
         if (typeof ing.name !== 'string' || !ing.name.trim()) add(`${ip}.name`, 'A product name is required.');
         if (typeof ing.quantity !== 'number' || !Number.isFinite(ing.quantity) || ing.quantity <= 0) add(`${ip}.quantity`, 'Quantity must be a number greater than zero.');
         if (!units.includes(ing.unit as Unit)) add(`${ip}.unit`, `Allowed units: ${units.join(', ')}.`);
         if ('category' in ing && !PRODUCT_CATEGORIES.includes(ing.category as typeof PRODUCT_CATEGORIES[number])) add(`${ip}.category`, `Choose a category: ${PRODUCT_CATEGORIES.join(', ')}.`);
         if (typeof ing.productId === 'string' && typeof ing.name === 'string') {
+          const product = PRODUCT_BY_ID.get(ing.productId);
           const category = PRODUCT_CATEGORIES.includes(ing.category as ProductCategory) ? ing.category as ProductCategory : undefined;
           const previous = seenProducts.get(ing.productId);
           if (previous && previous.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase() !== ing.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase()) {
@@ -53,6 +57,22 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
           } else if (!previous) {
             seenProducts.set(ing.productId, { name: ing.name.trim(), category });
           }
+          if (product && typeof ing.quantity === 'number' && units.includes(ing.unit as Unit) && toCatalogQuantity(ing.quantity, ing.unit as Unit, product.unit) === undefined) {
+            add(`${ip}.unit`, `${product.name} uses ${product.unit} in Pantry; this ingredient uses incompatible unit ${ing.unit}.`);
+          }
+          if (product && typeof ing.name === 'string') {
+            const names = [product.name, ...(product.aliases ?? [])].map(name => name.trim().replace(/\s+/g, ' ').toLocaleLowerCase());
+            if (!names.includes(ing.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase())) {
+              add(`${ip}.name`, `Product ID ${product.id} uses the catalog name „${product.name}”. Use that name or a registered alias.`);
+            }
+          }
+          if (product && category && category !== product.category) {
+            add(`${ip}.category`, `${product.name} is categorized as „${product.category}” in the app catalog.`);
+          }
+          if (!product && !unknownProducts.has(ing.productId)) {
+            unknownProducts.add(ing.productId);
+            warnings.push({ path: `${ip}.productId`, productId: ing.productId, message: `${ing.name} is not in this app's product catalog. The plan can be imported, but Pantry cannot track it until the catalog is updated.` });
+          }
         }
       });
       if (!Array.isArray(m.instructions) || m.instructions.some(s => typeof s !== 'string' || !s.trim())) add(`${mp}.instructions`, 'Provide an array of non-empty instruction strings.');
@@ -61,7 +81,15 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
       else for (const n of ['calories','protein','carbohydrates','fat']) if (typeof m.nutrition[n] !== 'number' || !Number.isFinite(m.nutrition[n] as number) || (m.nutrition[n] as number) < 0) add(`${mp}.nutrition.${n}`, 'A non-negative number is required.');
     }
   });
-  if (errors.length) return { errors };
-  return { data: input as unknown as MealPlan, errors };
+  if (errors.length) return { errors, warnings };
+  return { data: input as unknown as MealPlan, errors, warnings };
 }
-export function parseMealPlanJson(text: string) { try { return validateMealPlan(JSON.parse(text)); } catch (e) { return { errors: [{ path: '$', message: `Invalid JSON: ${e instanceof Error ? e.message : 'błąd składni'}` }] }; } }
+export function parseMealPlanJson(text: string) { try { return validateMealPlan(JSON.parse(text)); } catch (e) { return { errors: [{ path: '$', message: `Invalid JSON: ${e instanceof Error ? e.message : 'błąd składni'}` }], warnings: [] as PlanWarning[] }; } }
+
+export function findOverlappingPlanDates(candidate: MealPlan, existing: Array<{ plan: MealPlan; id: string }>) {
+  const incomingDates = new Set(candidate.days.flatMap(day => day ? [day.date] : []));
+  return existing.flatMap(stored => {
+    const dates = stored.plan.days.flatMap(day => day && incomingDates.has(day.date) ? [day.date] : []);
+    return dates.length ? [{ planId: stored.id, planName: stored.plan.name, dates }] : [];
+  });
+}

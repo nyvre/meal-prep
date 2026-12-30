@@ -15,3 +15,7 @@ Personal preference files named `*-preferences.md` are ignored by normal Git ope
 ## GitHub Pages
 
 The repository deploys through the workflow in `.github/workflows/pages.yml`. Select **GitHub Actions** as the source in the GitHub Pages settings.
+
+## Pantry
+
+Pantry is shared with the Shopping list and uses the app-maintained product catalog in `src/data/products.ts`. Catalog products have stable IDs, categories, and fixed units. New meal-plan imports with unknown product IDs remain importable with a warning, but those products cannot be tracked in Pantry until the catalog is updated. Planned ingredient quantities are deducted once after each local calendar day passes. Shopping needs include only today and future dates.

@@ -93,7 +93,7 @@
                   "productId": {
                     "type": "string",
                     "minLength": 1,
-                    "description": "Stable ID for one canonical product. Reuse an ID only for the same product and exact name throughout the whole week; use distinct IDs for different product names or variants."
+                    "description": "Stable ID from the app-maintained catalog for one canonical product. Reuse an ID only for the same product and exact name throughout the whole week; use distinct IDs for different product names or variants. Unknown IDs can be imported with a Pantry tracking warning."
                   },
                   "name": {
                     "type": "string",

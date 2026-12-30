@@ -2,17 +2,18 @@ import { useState } from 'react';
 import type { MealPlan, MealSlot } from '../types/mealPlan';
 import { DEFAULT_MEAL_SLOTS } from '../types/mealPlan';
 import { calculateAvailability } from '../services/shopping';
+import { localDateKey } from '../services/dates';
 import { MealCard } from '../components/MealCard';
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function MealPlanPage({ plan, available }: { plan: MealPlan; available: Record<string, number> }) {
   const days = plan.days.filter((day): day is NonNullable<typeof day> => day !== null);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey();
   const [selected, setSelected] = useState(days.some(day => day.date === today) ? today : days[0]?.date ?? '');
   const [manual, setManual] = useState<Record<string, boolean>>({});
   const day = days.find(candidate => candidate.date === selected) ?? days[0];
-  const state = calculateAvailability(plan, available);
+  const state = calculateAvailability(plan, available, today);
 
   if (!day) return <main><h1>{plan.name}</h1><p>No days are available in this plan.</p></main>;
 
@@ -24,7 +25,7 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
       ? [DEFAULT_MEAL_SLOTS[1], 'lunch']
       : [DEFAULT_MEAL_SLOTS[2], DEFAULT_MEAL_SLOTS[1]];
   const current: MealSlot = preferredSlots.find(slot => slots.includes(slot)) ?? slots[0];
-  const dayAvailability = state.dayStatus(day.date);
+  const dayAvailability = day.date < today ? 'past' : state.dayStatus(day.date);
   const statusText = dayAvailability === 'complete'
     ? 'Everything is ready'
     : dayAvailability === 'partial'
@@ -40,12 +41,12 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
           const date = new Date(`${dayOption.date}T12:00:00`);
           return <button className={selected === dayOption.date ? 'selected day-tab' : 'day-tab'} key={dayOption.date} onClick={() => setSelected(dayOption.date)}>
             <small>{dayNames[date.getDay()]}</small><b>{date.getDate()}</b>
-            <i className={`mini-dot ${state.dayStatus(dayOption.date)}`} role="img" aria-label={state.dayStatus(dayOption.date) === 'unplanned' ? 'No meal planned' : `${state.dayStatus(dayOption.date)} ingredients`} />
+            <i className={`mini-dot ${dayOption.date < today ? 'past' : state.dayStatus(dayOption.date)}`} role="img" aria-label={dayOption.date < today ? 'Day passed' : state.dayStatus(dayOption.date) === 'unplanned' ? 'No meal planned' : `${state.dayStatus(dayOption.date)} ingredients`} />
           </button>;
         })}
       </div>
       <h2>{new Date(`${day.date}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long' })}</h2>
-      {dayAvailability !== 'unplanned' && <p className={dayAvailability === 'complete' ? 'good' : dayAvailability === 'partial' ? 'partial-ready' : 'needs'}>{statusText}</p>}
+      {dayAvailability !== 'unplanned' && dayAvailability !== 'past' && <p className={dayAvailability === 'complete' ? 'good' : dayAvailability === 'partial' ? 'partial-ready' : 'needs'}>{statusText}</p>}
       {slots.map(slot => {
         const meal = day.meals[slot];
         const key = `${day.date}:${slot}`;
@@ -56,7 +57,7 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
           slot={slot}
           open={manual[key] ?? defaultOpen}
           onToggle={() => setManual({ ...manual, [key]: !(manual[key] ?? defaultOpen) })}
-          status={state.mealStatus(day.date, slot)}
+          status={day.date < today ? 'past' : state.mealStatus(day.date, slot)}
         />;
       })}
     </main>
