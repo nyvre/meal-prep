@@ -21,6 +21,7 @@
 body {
   min-width: 320px;
   min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   background: radial-gradient(ellipse at 50% -280px, #2d241b 0, transparent 58%), var(--bg);
   color: #f1f3ee;
@@ -577,19 +578,20 @@ input[type="checkbox"]:checked::after {
   line-height: 1;
 }
 
-nav {
+nav.bottom-nav {
   position: fixed;
   z-index: 5;
-  right: 0;
+  inset-inline: 0;
   bottom: 0;
+  width: 100%;
   left: 0;
   display: flex;
   justify-content: center;
   gap: 8px;
-  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid #ffffff12;
-  background: #151815ed;
-  backdrop-filter: blur(18px);
+  background: #151815f5;
+  transform: translate3d(0, 0, 0);
 }
 
 nav button {

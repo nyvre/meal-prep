@@ -161,7 +161,7 @@ export function App() {
       : <EmptyState onImport={() => setTab('settings')} />)}
     {tab === 'pantry' && <PantryPage items={pantry} legacyUnsupportedIds={legacyUnsupportedIds} onAdd={addPantryProduct} onQuantityChange={updatePantry} onRemove={removePantryProduct} />}
     {tab === 'settings' && <Settings plans={plans} choose={choose} remove={removePlan} rename={renamePlan} importFile={importFile} />}
-    <nav aria-label="Main navigation">
+    <nav className="bottom-nav" aria-label="Main navigation">
       <NavButton label="Plan" icon="▦" active={tab === 'plan'} onClick={() => setTab('plan')} />
       <NavButton label="Shopping" icon="⌑" active={tab === 'shop'} onClick={() => setTab('shop')} />
       <NavButton label="Pantry" icon="▤" active={tab === 'pantry'} onClick={() => setTab('pantry')} />

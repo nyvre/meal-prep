@@ -1,5 +1,5 @@
 import { openDB } from 'idb';
-import { PRODUCT_BY_ID } from '../data/products';
+import { canonicalProductId, PRODUCT_BY_ID } from '../data/products';
 import type { ConsumedDay, PantryItem, Settings, StoredPlan } from '../types/mealPlan';
 import { localDateKey } from '../services/dates';
 import { plannedPantryUsage, quantityAfterUsage } from '../services/pantry';
@@ -33,11 +33,11 @@ export async function saveSettings(patch: Partial<Settings>) {
 }
 
 export const listPantry = async () => (await database).getAll('pantry') as Promise<PantryItem[]>;
-export const deletePantryItem = async (productId: string) => (await database).delete('pantry', productId);
+export const deletePantryItem = async (productId: string) => (await database).delete('pantry', canonicalProductId(productId));
 
 export async function setPantryQuantity(productId: string, quantity: number) {
   const db = await database;
-  const item: PantryItem = { productId, quantity: Math.max(0, quantity), updatedAt: Date.now() };
+  const item: PantryItem = { productId: canonicalProductId(productId), quantity: Math.max(0, quantity), updatedAt: Date.now() };
   await db.put('pantry', item);
   return item;
 }
@@ -61,7 +61,9 @@ export async function initializePantry(today = localDateKey()) {
           continue;
         }
         if (typeof quantity === 'number' && Number.isFinite(quantity) && quantity >= 0) {
-          await tx.objectStore('pantry').put({ productId, quantity, updatedAt: Date.now() } satisfies PantryItem);
+          const canonicalId = canonicalProductId(productId);
+          const existing = await tx.objectStore('pantry').get(canonicalId) as PantryItem | undefined;
+          await tx.objectStore('pantry').put({ productId: canonicalId, quantity: (existing?.quantity ?? 0) + quantity, updatedAt: Date.now() } satisfies PantryItem);
         }
       }
     }
@@ -74,16 +76,25 @@ export async function initializePantry(today = localDateKey()) {
         remainingUnsupported.push(productId);
         continue;
       }
-      const existing = await tx.objectStore('pantry').get(productId);
+      const canonicalId = canonicalProductId(productId);
+      const existing = await tx.objectStore('pantry').get(canonicalId);
       const quantity = sourcePlan?.shopping?.[productId];
       if (!existing && typeof quantity === 'number' && Number.isFinite(quantity) && quantity >= 0) {
-        await tx.objectStore('pantry').put({ productId, quantity, updatedAt: Date.now() } satisfies PantryItem);
+        await tx.objectStore('pantry').put({ productId: canonicalId, quantity, updatedAt: Date.now() } satisfies PantryItem);
       }
     }
     unsupportedIds = remainingUnsupported;
     if (unsupportedIds.length !== (settings.pantryLegacyUnsupportedIds ?? []).length) {
       await settingsStore.put({ ...settings, pantryLegacyUnsupportedIds: unsupportedIds }, 'app');
     }
+  }
+  const pantryStore = tx.objectStore('pantry');
+  for (const item of await pantryStore.getAll() as PantryItem[]) {
+    const canonicalId = canonicalProductId(item.productId);
+    if (canonicalId === item.productId) continue;
+    const existing = await pantryStore.get(canonicalId) as PantryItem | undefined;
+    await pantryStore.put({ ...item, productId: canonicalId, quantity: item.quantity + (existing?.quantity ?? 0) });
+    await pantryStore.delete(item.productId);
   }
   await tx.done;
   return { settings: await getSettings(), unsupportedIds };

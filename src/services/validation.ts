@@ -57,7 +57,7 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
           } else if (!previous) {
             seenProducts.set(ing.productId, { name: ing.name.trim(), category });
           }
-          if (product && typeof ing.quantity === 'number' && units.includes(ing.unit as Unit) && toCatalogQuantity(ing.quantity, ing.unit as Unit, product.unit) === undefined) {
+          if (product && typeof ing.quantity === 'number' && units.includes(ing.unit as Unit) && toCatalogQuantity(ing.quantity, ing.unit as Unit, product.unit, product) === undefined) {
             add(`${ip}.unit`, `${product.name} uses ${product.unit} in Pantry; this ingredient uses incompatible unit ${ing.unit}.`);
           }
           if (product && typeof ing.name === 'string') {

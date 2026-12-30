@@ -14,19 +14,20 @@ export function aggregateIngredients(plan: MealPlan, fromDate?: string, toDate?:
       for (const ingredient of meal.ingredients) {
         const product = PRODUCT_BY_ID.get(ingredient.productId);
         const base = toBase(ingredient.quantity, ingredient.unit);
-        const catalogQuantity = product ? toCatalogQuantity(ingredient.quantity, ingredient.unit, product.unit) : undefined;
+        const catalogQuantity = product ? toCatalogQuantity(ingredient.quantity, ingredient.unit, product.unit, product) : undefined;
         const tracked = !!product && catalogQuantity !== undefined;
         const quantity = catalogQuantity ?? base.quantity;
         const unit = tracked && product ? product.unit : base.unit;
-        const found = map.get(ingredient.productId);
+        const productId = product?.id ?? ingredient.productId;
+        const found = map.get(productId);
         const name = product?.name ?? ingredient.name;
         const category = product?.category ?? ingredient.category ?? 'Other';
-        const row = found ?? { productId: ingredient.productId, name, unit, category, tracked, required: 0, allocations: [] };
+        const row = found ?? { productId, name, unit, category, tracked, required: 0, allocations: [] };
         if (found && (found.unit !== unit || found.name.toLocaleLowerCase() !== name.toLocaleLowerCase() || found.category !== category)) row.tracked = false;
         row.tracked = row.tracked && tracked;
         row.required += quantity;
         row.allocations.push({ date: day.date, slot, quantity, mealName: meal.name });
-        map.set(ingredient.productId, row);
+        map.set(productId, row);
       }
     }
   }
