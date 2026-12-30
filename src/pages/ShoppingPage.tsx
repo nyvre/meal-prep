@@ -1,1 +1,100 @@
-import{useMemo,useState}from'react';import type{MealPlan}from'../types/mealPlan';import{calculateAvailability,fromBase,toBase}from'../services/shopping';export function ShoppingPage({plan,available,onChange}:{plan:MealPlan;available:Record<string,number>;onChange:(s:Record<string,number>)=>void}){const state=useMemo(()=>calculateAvailability(plan,available),[plan,available]),[draft,D]=useState<Record<string,string>>({});return <main><h1>Shopping List</h1>{state.products.map(p=>{const have=available[p.productId]??0,full=have>=p.required;return <section className="shopping-item" key={p.productId}><input aria-label={p.name} type="checkbox" checked={full} onChange={e=>onChange({...available,[p.productId]:e.target.checked?p.required:0})}/><b>{p.name}</b><span>Required {fmt(p.required)} {p.unit}</span><label>Available <input type="number" min="0" value={draft[p.productId]??String(fromBase(have,p.unit))} onChange={e=>D({...draft,[p.productId]:e.target.value})} onBlur={()=>{const q=Number(draft[p.productId]);if(Number.isFinite(q))onChange({...available,[p.productId]:toBase(q,p.unit).quantity});D({...draft,[p.productId]:String(fromBase(available[p.productId]??0,p.unit))})}}/></label><small>{full?'Complete':`Missing ${fmt(p.required-have)} ${p.unit}`}</small></section>})}</main>}function fmt(n:number){return Number(n.toFixed(2)).toLocaleString('en-US')}
+import { useMemo, useState } from 'react';
+import type { MealPlan, Unit } from '../types/mealPlan';
+import { calculateAvailability, fromBase, toBase } from '../services/shopping';
+
+type ShoppingPageProps = {
+  plan: MealPlan;
+  available: Record<string, number>;
+  onChange: (shopping: Record<string, number>) => void;
+};
+
+export function ShoppingPage({ plan, available, onChange }: ShoppingPageProps) {
+  const state = useMemo(
+    () => calculateAvailability(plan, available),
+    [plan, available],
+  );
+  const [draft, setDraft] = useState<Record<string, string>>({});
+
+  function updateAvailable(productId: string, value: string, unit: Unit) {
+    setDraft((current) => ({ ...current, [productId]: value }));
+    const quantity = Number(value);
+    if (value !== '' && Number.isFinite(quantity) && quantity >= 0) {
+      onChange({
+        ...available,
+        [productId]: toBase(quantity, unit).quantity,
+      });
+    }
+  }
+
+  return (
+    <main>
+      <h1 className="shopping-heading">Shopping list</h1>
+      <p className="shopping-intro">
+        Check off what you have, or enter the amount on hand.
+      </p>
+
+      {state.products.map((product) => {
+        const have = available[product.productId] ?? 0;
+        const complete = have >= product.required;
+        const displayedAmount =
+          draft[product.productId] ?? String(fromBase(have, product.unit));
+
+        return (
+          <section className="shopping-item" key={product.productId}>
+            <input
+              aria-label={`Mark ${product.name} as ${complete ? 'needed' : 'complete'}`}
+              type="checkbox"
+              checked={complete}
+              onChange={(event) =>
+                onChange({
+                  ...available,
+                  [product.productId]: event.target.checked
+                    ? product.required
+                    : 0,
+                })
+              }
+            />
+            <b>{product.name}</b>
+            <span>
+              Need {formatQuantity(product.required)} {product.unit}
+            </span>
+
+            <label>
+              <span>On hand</span>
+              <input
+                aria-label={`${product.name} amount on hand in ${product.unit}`}
+                type="number"
+                min="0"
+                inputMode="decimal"
+                value={displayedAmount}
+                onChange={(event) =>
+                  updateAvailable(
+                    product.productId,
+                    event.target.value,
+                    product.unit,
+                  )
+                }
+                onBlur={() =>
+                  setDraft((current) => {
+                    const next = { ...current };
+                    delete next[product.productId];
+                    return next;
+                  })
+                }
+              />
+            </label>
+            <small>
+              {complete
+                ? 'You have enough'
+                : `${formatQuantity(product.required - have)} ${product.unit} still needed`}
+            </small>
+          </section>
+        );
+      })}
+    </main>
+  );
+}
+
+function formatQuantity(quantity: number) {
+  return Number(quantity.toFixed(2)).toLocaleString('en-US');
+}

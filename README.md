@@ -1,12 +1,17 @@
-# Dobry Tydzień
+# Meal Prep
 
-Lokalny planner posiłków PWA (React, Vite, TypeScript, IndexedDB). Dane pozostają w przeglądarce. Importowane plany nie mają backendu.
+A local-first weekly meal planner built with React, Vite, and TypeScript. Meal plans and shopping progress are stored in your browser with IndexedDB; imported plans are not sent to a server.
 
-## Start
-`npm install` oraz `npm run dev`. Build: `npm run build`; testy: `npm test`.
+## Getting started
 
-## Format JSON
-Opis pól i dozwolonych wartości znajduje się w `src/schemas/meal-plan.schema.json`. Plan ma `name`, datę poniedziałku `weekStartsOn` i dokładnie siedem kolejnych dni. Każdy dzień ma `date` oraz `meals` z `breakfast`, `lunch`, `dinner` (obiekt lub `null`). Posiłek zawiera nazwę, składniki (`productId`, `name`, dodatnia `quantity`, `unit`), listę kroków, `preparationMinutes` oraz wartości `nutrition` w kcal/g.
+Run `npm install` and then `npm run dev` to start the development server. Use `npm test` to run the test suite and `npm run build` to create a production build.
+
+## Meal plan files
+
+Import a JSON file in the app. The accepted fields and values are documented in [`src/schemas/meal-plan.schema.json`](src/schemas/meal-plan.schema.json). A plan includes a name, the Monday date for its week, and seven consecutive days. Each day has a date and breakfast, lunch, and dinner slots, which can contain a meal or `null`. Meals include ingredients, instructions, preparation time, and nutrition values.
+
+Personal preference files named `*-preferences.md` are ignored by normal Git operations so they can stay local to your machine. Git can still force-add an ignored file with `git add -f`; do not force-add personal preferences to this repository.
 
 ## GitHub Pages
-Repozytorium z nazwą `meal-prep` wdraża się workflowem z `.github/workflows/pages.yml`. W ustawieniach GitHub Pages wybierz GitHub Actions.
+
+The repository deploys through the workflow in `.github/workflows/pages.yml`. Select **GitHub Actions** as the source in the GitHub Pages settings.
