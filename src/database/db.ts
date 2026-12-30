@@ -34,6 +34,13 @@ export async function saveSettings(patch: Partial<Settings>) {
 }
 
 export const listPantry = async () => (await database).getAll('pantry') as Promise<PantryItem[]>;
+export async function replacePantry(items: PantryItem[]) {
+  const db = await database;
+  const tx = db.transaction('pantry', 'readwrite');
+  await tx.store.clear();
+  for (const item of items) await tx.store.put(item);
+  await tx.done;
+}
 export const listSharedShoppingLists = async () => (await database).getAll('shared-shopping-lists') as Promise<SharedShoppingList[]>;
 export const saveSharedShoppingList = async (list: SharedShoppingList) => (await database).put('shared-shopping-lists', list);
 export const deleteSharedShoppingList = async (listId: string) => (await database).delete('shared-shopping-lists', listId);

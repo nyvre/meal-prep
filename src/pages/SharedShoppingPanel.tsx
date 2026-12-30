@@ -7,10 +7,12 @@ import { planDateRangeLabel } from '../services/dates';
 type SharedShoppingPanelProps = {
   ownItems: SharedShoppingProduct[];
   ownSourceId: string;
+  sourceName: string;
   weekStartsOn: string;
   lists: SharedShoppingList[];
   onImport: (list: Omit<SharedShoppingList, 'importedAt' | 'updatedAt'>) => Promise<void>;
   onRemove: (listId: string) => Promise<void>;
+  cloudSync: boolean;
 };
 
 type CombinedProduct = SharedShoppingProduct & { sources: string[] };
@@ -22,7 +24,7 @@ type PendingBatchSet = {
   batches: Record<number, SharedShoppingProduct[]>;
 };
 
-export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists, onImport, onRemove }: SharedShoppingPanelProps) {
+export function SharedShoppingPanel({ ownItems, ownSourceId, sourceName: currentSourceName, weekStartsOn, lists, onImport, onRemove, cloudSync }: SharedShoppingPanelProps) {
   const [sourceName, setSourceName] = useState(() => localStorage.getItem('meal-prep-share-name') ?? 'My list');
   const [qrImages, setQrImages] = useState<string[]>([]);
   const [qrIndex, setQrIndex] = useState(0);
@@ -34,12 +36,12 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
   const ownList = useMemo<SharedShoppingList>(() => ({
     listId: `${ownSourceId}:${weekStartsOn}`,
     sourceId: ownSourceId,
-    sourceName: sourceName.trim() || 'My list',
+    sourceName: cloudSync ? currentSourceName : (sourceName.trim() || 'My list'),
     weekStartsOn,
     items: ownItems,
     importedAt: 0,
     updatedAt: Date.now(),
-  }), [ownItems, ownSourceId, sourceName, weekStartsOn]);
+  }), [cloudSync, currentSourceName, ownItems, ownSourceId, sourceName, weekStartsOn]);
 
   const combined = useMemo(() => {
     const products = new Map<string, CombinedProduct>();
@@ -143,15 +145,15 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
 
   return <section className="shared-shopping-panel">
     <h2>Shared shopping</h2>
-    <p className="shopping-intro">Each person shows their QR code and scans the other person’s. Re-scanning a list updates it instead of adding a duplicate.</p>
-    <label className="shared-name-field">
+    <p className="shopping-intro">{cloudSync ? 'Lists sync between household members as plans, Pantry amounts, and date filters change.' : 'Each person shows their QR code and scans the other person’s. Re-scanning a list updates it instead of adding a duplicate.'}</p>
+    {!cloudSync && <label className="shared-name-field">
       <span>Your list label</span>
       <input value={sourceName} maxLength={60} onChange={event => changeSourceName(event.target.value)} />
-    </label>
-    <div className="shared-qr-actions">
+    </label>}
+    {!cloudSync && <div className="shared-qr-actions">
       <button type="button" onClick={() => void showQr()}>Show my QR code</button>
       <button type="button" onClick={() => { setMessage(''); setScanning(true); }}>{Object.keys(pendingBatches).length > 0 ? 'Scan next batch' : 'Scan a list'}</button>
-    </div>
+    </div>}
     {message && <p className="shared-message" role="status">{message}</p>}
     {Object.entries(pendingBatches).map(([listId, pending]) => <p className="shared-message" key={listId}>
       {pending.sourceName}: {Object.keys(pending.batches).length} of {pending.batchCount} QR codes received.
@@ -176,7 +178,7 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
     </article>
     {lists.map(list => <article className="shared-list-entry" key={list.listId}>
       <div><b>{list.sourceName}</b><small>{planDateRangeLabel(list.weekStartsOn)} · {list.items.length} products</small></div>
-      <button type="button" onClick={() => void onRemove(list.listId)}>Remove list</button>
+      {!cloudSync && <button type="button" onClick={() => void onRemove(list.listId)}>Remove list</button>}
     </article>)}
 
     {qrImages.length > 0 && <div className="modal shared-qr-modal" role="dialog" aria-modal="true" aria-label="Your shopping list QR code">

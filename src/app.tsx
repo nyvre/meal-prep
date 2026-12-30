@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import packageJson from '../package.json';
-import { deletePantryItem, deletePlan, deleteSharedShoppingList, getSettings, initializePantry, listPantry, listPlans, listSharedShoppingLists, processElapsedDays, savePlan, saveSettings, saveSharedShoppingList, setPantryQuantity } from './database/db';
+import { deletePantryItem, deletePlan, deleteSharedShoppingList, getSettings, initializePantry, listPantry, listPlans, listSharedShoppingLists, processElapsedDays, replacePantry, savePlan, saveSettings, saveSharedShoppingList, setPantryQuantity } from './database/db';
 import type { MealPlan, PantryItem, SharedShoppingList, StoredPlan } from './types/mealPlan';
 import type { PlanWarning } from './services/validation';
 import { findOverlappingPlanDates, parseMealPlanJson } from './services/validation';
@@ -8,12 +9,18 @@ import { MealPlanPage } from './pages/MealPlanPage';
 import { PantryPage } from './pages/PantryPage';
 import { ShoppingPage } from './pages/ShoppingPage';
 import { planDateRangeLabel } from './services/dates';
+import { auth } from './firebase';
+import { deleteHouseholdPantryItem, getHousehold, getUserHousehold, processHouseholdElapsedDays, publishHouseholdShopping, saveHouseholdPantryItem, watchPantry, watchHouseholdShopping, type HouseholdRef } from './services/householdCloud';
+import { FirebaseHouseholdSettings } from './pages/FirebaseHouseholdSettings';
 
 export function App() {
   const [plans, setPlans] = useState<StoredPlan[]>([]);
   const [active, setActive] = useState<StoredPlan>();
   const [pantry, setPantry] = useState<PantryItem[]>([]);
   const [sharedLists, setSharedLists] = useState<SharedShoppingList[]>([]);
+  const [householdLists, setHouseholdLists] = useState<SharedShoppingList[]>([]);
+  const [user, setUser] = useState<User | null>(null);
+  const [household, setHousehold] = useState<HouseholdRef>();
   const [legacyUnsupportedIds, setLegacyUnsupportedIds] = useState<string[]>([]);
   const [tab, setTab] = useState<'plan' | 'shop' | 'pantry' | 'settings'>('plan');
   const [error, setError] = useState('');
@@ -74,6 +81,67 @@ export function App() {
     };
   }, []);
 
+  useEffect(() => onAuthStateChanged(auth, nextUser => {
+    setUser(nextUser);
+    const householdId = localStorage.getItem('meal-prep-household-id');
+    if (!nextUser) {
+      setHousehold(undefined);
+      setHouseholdLists([]);
+      return;
+    }
+    void (householdId ? getHousehold(householdId, nextUser) : getUserHousehold(nextUser)).then(found => {
+      setHousehold(found);
+      if (found) localStorage.setItem('meal-prep-household-id', found.id);
+      else localStorage.removeItem('meal-prep-household-id');
+    }).catch(reason => setError(`Household could not be loaded: ${String(reason)}`));
+  }), []);
+
+  useEffect(() => {
+    if (!household) return;
+    return watchPantry(household.id, items => {
+      setPantry(items);
+      void replacePantry(items).catch(reason => setError(`Shared Pantry cache could not be saved: ${String(reason)}`));
+    }, reason => setError(`Shared Pantry could not be loaded: ${reason.message}`));
+  }, [household?.id]);
+
+  useEffect(() => {
+    if (!household || !active) { setHouseholdLists([]); return; }
+    return watchHouseholdShopping(household.id, active.plan.weekStartsOn, setHouseholdLists, reason => setError(`Shared shopping could not be loaded: ${reason.message}`));
+  }, [household?.id, active?.plan.weekStartsOn]);
+
+  useEffect(() => {
+    if (!household || plans.length === 0) return;
+    let timer: number | undefined;
+    let running = false;
+    const catchUp = async () => {
+      if (running) return;
+      running = true;
+      try {
+        const settings = await getSettings();
+        await processHouseholdElapsedDays(household.id, plans, settings.activePlanId, settings.pantryInitializedOn);
+      } catch (reason) {
+        setError(`Shared Pantry usage could not be processed: ${String(reason)}`);
+      } finally {
+        running = false;
+      }
+    };
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 0, 20);
+      timer = window.setTimeout(() => { void catchUp().finally(() => { if (timer !== undefined) scheduleMidnight(); }); }, Math.max(100, next.getTime() - now.getTime()));
+    };
+    const onResume = () => { if (document.visibilityState === 'visible') void catchUp(); };
+    void catchUp();
+    scheduleMidnight();
+    window.addEventListener('focus', onResume);
+    document.addEventListener('visibilitychange', onResume);
+    return () => {
+      if (timer !== undefined) window.clearTimeout(timer);
+      window.removeEventListener('focus', onResume);
+      document.removeEventListener('visibilitychange', onResume);
+    };
+  }, [household?.id, plans, active?.id]);
+
   async function choose(plan: StoredPlan) {
     setActive(plan);
     setTab('plan');
@@ -118,6 +186,7 @@ export function App() {
 
   async function updatePantry(productId: string, quantity: number) {
     await setPantryQuantity(productId, quantity);
+    if (household) await saveHouseholdPantryItem(household.id, productId, quantity);
     setPantry(await listPantry());
   }
 
@@ -136,11 +205,13 @@ export function App() {
   async function addPantryProduct(productId: string) {
     if (pantry.some(item => item.productId === productId)) return;
     await setPantryQuantity(productId, 0);
+    if (household) await saveHouseholdPantryItem(household.id, productId, 0);
     setPantry(await listPantry());
   }
 
   async function removePantryProduct(productId: string) {
     await deletePantryItem(productId);
+    if (household) await deleteHouseholdPantryItem(household.id, productId);
     setPantry(await listPantry());
   }
 
@@ -163,6 +234,17 @@ export function App() {
     if (active?.id === plan.id) setActive(updated);
   }
 
+  const publishShopping = useCallback((weekStartsOn: string, items: SharedShoppingList['items']) => {
+    if (!household) return Promise.resolve();
+    return publishHouseholdShopping(household.id, weekStartsOn, household.nickname, items);
+  }, [household?.id, household?.nickname]);
+
+  function chooseHousehold(next?: HouseholdRef) {
+    if (next) localStorage.setItem('meal-prep-household-id', next.id);
+    else localStorage.removeItem('meal-prep-household-id');
+    setHousehold(next);
+  }
+
   return <>
     <header className="top">
       <b className="brand"><span className="brand-mark">◒</span>Meal Prep</b>
@@ -172,10 +254,10 @@ export function App() {
       ? <MealPlanPage plan={active.plan} available={available} canGoPrevious={activePlanIndex > 0} canGoNext={activePlanIndex >= 0 && activePlanIndex < datedPlans.length - 1} onPrevious={() => navigatePlan(-1)} onNext={() => navigatePlan(1)} />
       : <EmptyState onImport={() => setTab('settings')} />)}
     {tab === 'shop' && (active
-      ? <ShoppingPage plan={active.plan} available={available} sharedLists={sharedLists} onQuantityChange={updatePantry} onImportSharedList={importSharedList} onRemoveSharedList={removeSharedList} />
+      ? <ShoppingPage plan={active.plan} available={available} sharedLists={sharedLists} householdLists={household ? householdLists : undefined} householdId={household?.id} sourceName={household?.nickname ?? 'Household member'} onPublishHouseholdList={publishShopping} onQuantityChange={updatePantry} onImportSharedList={importSharedList} onRemoveSharedList={removeSharedList} />
       : <EmptyState onImport={() => setTab('settings')} />)}
     {tab === 'pantry' && <PantryPage items={pantry} legacyUnsupportedIds={legacyUnsupportedIds} onAdd={addPantryProduct} onQuantityChange={updatePantry} onRemove={removePantryProduct} />}
-    {tab === 'settings' && <Settings plans={plans} choose={choose} remove={removePlan} rename={renamePlan} importFile={importFile} />}
+    {tab === 'settings' && <Settings plans={plans} choose={choose} remove={removePlan} rename={renamePlan} importFile={importFile} user={user} household={household} pantry={pantry} onHouseholdChanged={chooseHousehold} />}
     <nav className="bottom-nav" aria-label="Main navigation">
       <NavButton label="Plan" icon="▦" active={tab === 'plan'} onClick={() => setTab('plan')} />
       <NavButton label="Shopping" icon="⌑" active={tab === 'shop'} onClick={() => setTab('shop')} />
@@ -201,12 +283,16 @@ function EmptyState({ onImport }: { onImport: () => void }) {
   return <main><h1>No meal plan selected</h1><p>Import a meal plan in Settings to see weekly meals and shopping needs.</p><button className="upload" onClick={onImport}>Open Settings</button></main>;
 }
 
-function Settings({ plans, choose, remove, rename, importFile }: {
+function Settings({ plans, choose, remove, rename, importFile, user, household, pantry, onHouseholdChanged }: {
   plans: StoredPlan[];
   choose: (plan: StoredPlan) => void;
   remove: (plan: StoredPlan) => void;
   rename: (plan: StoredPlan, name: string) => void;
   importFile: (file: File) => void;
+  user: User | null;
+  household?: HouseholdRef;
+  pantry: PantryItem[];
+  onHouseholdChanged: (household?: HouseholdRef) => void;
 }) {
   return <main>
     <h1>Settings</h1>
@@ -218,6 +304,7 @@ function Settings({ plans, choose, remove, rename, importFile }: {
       <button onClick={() => rename(plan, window.prompt('Plan note', plan.plan.name) ?? plan.plan.name)}>Edit note</button>
       <button onClick={() => remove(plan)}>Delete</button>
     </section>)}
+    <FirebaseHouseholdSettings user={user} household={household} pantry={pantry} onHouseholdChanged={onHouseholdChanged} />
     <p className="app-version">Version {packageJson.version}</p>
   </main>;
 }

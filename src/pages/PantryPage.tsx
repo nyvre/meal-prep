@@ -94,12 +94,14 @@ export function PantryPage({ items, legacyUnsupportedIds, onAdd, onQuantityChang
               inputMode="decimal"
               value={draft[item.productId] ?? String(fromBase(item.quantity, product.unit))}
               onChange={event => {
-                const value = event.target.value;
-                setDraft(current => ({ ...current, [item.productId]: value }));
-                const quantity = Number(value);
-                if (value !== '' && Number.isFinite(quantity) && quantity >= 0) onQuantityChange(item.productId, quantity);
+                setDraft(current => ({ ...current, [item.productId]: event.target.value }));
               }}
-              onBlur={() => setDraft(current => { const next = { ...current }; delete next[item.productId]; return next; })}
+              onBlur={() => {
+                const value = draft[item.productId];
+                const quantity = Number(value);
+                if (value !== undefined && value !== '' && Number.isFinite(quantity) && quantity >= 0) onQuantityChange(item.productId, quantity);
+                setDraft(current => { const next = { ...current }; delete next[item.productId]; return next; });
+              }}
             />
           </label>
           <button type="button" className="pantry-remove" onClick={() => onRemove(item.productId)}>Remove</button>

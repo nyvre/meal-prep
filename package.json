@@ -1,7 +1,7 @@
 {
   "name": "personal-meal-planner",
   "private": true,
-  "version": "0.2.7",
+  "version": "0.2.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -12,6 +12,7 @@
   "dependencies": {
     "@zxing/browser": "^0.2.1",
     "fflate": "^0.8.4",
+    "firebase": "^13.5.1",
     "idb": "^8.0.3",
     "qrcode": "^1.5.4",
     "react": "^18.3.1",

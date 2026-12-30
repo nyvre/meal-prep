@@ -523,6 +523,97 @@ h3 {
   margin: 24px 0 10px;
 }
 
+.firebase-household {
+  display: grid;
+  gap: 12px;
+  margin: 30px 0 20px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+}
+
+.firebase-household h2,
+.firebase-household p {
+  margin: 0;
+}
+
+.firebase-household form,
+.household-actions,
+.household-active {
+  display: grid;
+  gap: 12px;
+}
+
+.firebase-household label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.firebase-household input {
+  width: 100%;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #121511;
+}
+
+.firebase-household button {
+  justify-self: start;
+  min-height: 38px;
+  padding: 7px 12px;
+  border: 1px solid #60442d;
+  border-radius: 10px;
+  background: #2c241d;
+  color: var(--accent);
+}
+
+.firebase-household button:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.firebase-household .text-button {
+  min-height: 30px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+}
+
+.firebase-account-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.firebase-account-row b {
+  overflow-wrap: anywhere;
+}
+
+.household-invite {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+
+.household-invite img {
+  width: min(100%, 360px);
+  aspect-ratio: 1;
+  border-radius: 12px;
+  background: white;
+}
+
+.firebase-message {
+  color: #ffbf9d;
+  overflow-wrap: anywhere;
+}
+
 .shared-name-field {
   display: grid;
   grid-template-columns: 130px minmax(0, 1fr);

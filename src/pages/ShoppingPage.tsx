@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { PRODUCT_CATEGORIES, type MealPlan, type SharedShoppingList } from '../types/mealPlan';
 import { calculateAvailability, fromBase } from '../services/shopping';
 import { localDateKey } from '../services/dates';
@@ -9,12 +9,16 @@ type ShoppingPageProps = {
   plan: MealPlan;
   available: Record<string, number>;
   sharedLists: SharedShoppingList[];
+  householdLists?: SharedShoppingList[];
+  householdId?: string;
+  sourceName: string;
+  onPublishHouseholdList: (weekStartsOn: string, items: SharedShoppingList['items']) => Promise<void>;
   onQuantityChange: (productId: string, quantity: number) => void;
   onImportSharedList: (list: Omit<SharedShoppingList, 'importedAt' | 'updatedAt'>) => Promise<void>;
   onRemoveSharedList: (listId: string) => Promise<void>;
 };
 
-export function ShoppingPage({ plan, available, sharedLists, onQuantityChange, onImportSharedList, onRemoveSharedList }: ShoppingPageProps) {
+export function ShoppingPage({ plan, available, sharedLists, householdLists, householdId, sourceName, onPublishHouseholdList, onQuantityChange, onImportSharedList, onRemoveSharedList }: ShoppingPageProps) {
   const today = localDateKey();
   const ranges = useMemo(() => makeDateRanges(plan, today), [plan, today]);
   const [rangeId, setRangeId] = useState('whole');
@@ -40,13 +44,13 @@ export function ShoppingPage({ plan, available, sharedLists, onQuantityChange, o
     }] : [];
   }), [available, state]);
 
+  useEffect(() => {
+    if (!householdId) return;
+    void onPublishHouseholdList(plan.weekStartsOn, ownItems).catch(() => undefined);
+  }, [householdId, onPublishHouseholdList, ownItems, plan.weekStartsOn]);
+
   function updateAvailable(productId: string, value: string) {
     setDraft(current => ({ ...current, [productId]: value }));
-    const quantity = Number(value);
-    if (value !== '' && Number.isFinite(quantity) && quantity >= 0) {
-      const product = state.products.find(item => item.productId === productId);
-      if (product && product.tracked) onQuantityChange(productId, quantity);
-    }
   }
 
   return (
@@ -67,8 +71,10 @@ export function ShoppingPage({ plan, available, sharedLists, onQuantityChange, o
         <SharedShoppingPanel
           ownItems={ownItems}
           ownSourceId={shareDeviceId}
+          sourceName={sourceName}
           weekStartsOn={plan.weekStartsOn}
-          lists={sharedLists}
+          lists={householdLists ?? sharedLists}
+          cloudSync={Boolean(householdId)}
           onImport={onImportSharedList}
           onRemove={onRemoveSharedList}
         />
@@ -113,7 +119,12 @@ export function ShoppingPage({ plan, available, sharedLists, onQuantityChange, o
                 disabled={!product.tracked}
                 value={displayedAmount}
                 onChange={event => updateAvailable(product.productId, event.target.value)}
-                onBlur={() => setDraft(current => { const next = { ...current }; delete next[product.productId]; return next; })}
+                onBlur={() => {
+                  const value = draft[product.productId];
+                  const quantity = Number(value);
+                  if (value !== undefined && value !== '' && Number.isFinite(quantity) && quantity >= 0) onQuantityChange(product.productId, quantity);
+                  setDraft(current => { const next = { ...current }; delete next[product.productId]; return next; });
+                }}
               />
             </label>
           </section>;
