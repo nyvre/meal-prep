@@ -1,5 +1,5 @@
 import type { MealPlan, MealSlot, ProductCategory, Unit } from '../types/mealPlan';
-export type AvailabilityStatus = 'complete' | 'partial' | 'missing';
+export type AvailabilityStatus = 'complete' | 'partial' | 'missing' | 'unplanned';
 const factors: Partial<Record<Unit, [string,number]>> = { g:['mass',1],kg:['mass',1000],ml:['volume',1],l:['volume',1000] };
 export function toBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? { kind:f[0], quantity:quantity*f[1], unit:f[0]==='mass'?'g' as Unit:'ml' as Unit } : { kind:unit, quantity, unit }; }
 export function fromBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? quantity/f[1] : quantity; }
@@ -29,13 +29,13 @@ export function calculateAvailability(plan: MealPlan, available: Record<string,n
   }
   const mealStatus = (date:string, slot:MealSlot):AvailabilityStatus => {
     const meal = meals[`${date}:${slot}`];
-    if (!meal) return 'missing';
+    if (!meal) return 'unplanned';
     if (meal.total === 0 || meal.available >= meal.total) return 'complete';
     return meal.available === 0 ? 'missing' : 'partial';
   };
   const dayStatus = (date:string):AvailabilityStatus => {
     const dayMeals=Object.entries(meals).filter(([key])=>key.startsWith(`${date}:`)).map(([,value])=>value);
-    if (dayMeals.length === 0) return 'missing';
+    if (dayMeals.length === 0) return 'unplanned';
     const total=dayMeals.reduce((sum,meal)=>sum+meal.total,0);
     const count=dayMeals.reduce((sum,meal)=>sum+meal.available,0);
     if (total === 0 || count >= total) return 'complete';

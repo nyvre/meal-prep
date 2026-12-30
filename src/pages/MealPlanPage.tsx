@@ -40,12 +40,12 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
           const date = new Date(`${dayOption.date}T12:00:00`);
           return <button className={selected === dayOption.date ? 'selected day-tab' : 'day-tab'} key={dayOption.date} onClick={() => setSelected(dayOption.date)}>
             <small>{dayNames[date.getDay()]}</small><b>{date.getDate()}</b>
-            <i className={`mini-dot ${state.dayStatus(dayOption.date)}`} role="img" aria-label={`${state.dayStatus(dayOption.date)} ingredients`} />
+            <i className={`mini-dot ${state.dayStatus(dayOption.date)}`} role="img" aria-label={state.dayStatus(dayOption.date) === 'unplanned' ? 'No meal planned' : `${state.dayStatus(dayOption.date)} ingredients`} />
           </button>;
         })}
       </div>
       <h2>{new Date(`${day.date}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long' })}</h2>
-      <p className={dayAvailability === 'complete' ? 'good' : 'needs'}>{statusText}</p>
+      {dayAvailability !== 'unplanned' && <p className={dayAvailability === 'complete' ? 'good' : 'needs'}>{statusText}</p>}
       {slots.map(slot => {
         const meal = day.meals[slot];
         const key = `${day.date}:${slot}`;
