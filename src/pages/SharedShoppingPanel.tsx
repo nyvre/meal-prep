@@ -91,7 +91,9 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
     setMessage('');
     try {
       const { toDataURL } = await import('qrcode');
-      const data = await toDataURL(makeSharedShoppingQrPayload(ownList), { errorCorrectionLevel: 'L', margin: 1, width: 360 });
+      const payload = await makeSharedShoppingQrPayload(ownList);
+      if (new TextEncoder().encode(payload).length > 2800) throw new Error('This list is still too large for one QR code. Narrow the date range and try again.');
+      const data = await toDataURL(payload, { errorCorrectionLevel: 'L', margin: 1, width: 360 });
       setQrImage(data);
     } catch (error) {
       setMessage(`Could not make a QR code: ${error instanceof Error ? error.message : String(error)}`);
@@ -100,7 +102,7 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
 
   async function importQr(text: string) {
     try {
-      const incoming = parseSharedShoppingQrPayload(text);
+      const incoming = await parseSharedShoppingQrPayload(text);
       if (incoming.sourceId === ownSourceId) {
         setMessage('This is your own shopping list QR code. Scan the other person’s code instead.');
         return;
