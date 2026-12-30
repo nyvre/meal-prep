@@ -66,7 +66,10 @@ export function ShoppingPage({ plan, available, onChange }: ShoppingPageProps) {
             </span>
 
             <label>
-              <span>On hand</span>
+              <span className="on-hand-copy">
+                On hand
+                <small>{complete ? 'You have enough' : `${formatQuantity(product.required - have)} ${product.unit} still needed`}</small>
+              </span>
               <input
                 aria-label={`${product.name} amount on hand in ${product.unit}`}
                 type="number"
@@ -89,11 +92,6 @@ export function ShoppingPage({ plan, available, onChange }: ShoppingPageProps) {
                 }
               />
             </label>
-            <small>
-              {complete
-                ? 'You have enough'
-                : `${formatQuantity(product.required - have)} ${product.unit} still needed`}
-            </small>
           </section>
         );
         })}

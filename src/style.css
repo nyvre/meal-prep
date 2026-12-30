@@ -407,8 +407,9 @@ h3 {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 7px 12px;
-  padding: 16px 17px;
+  gap: 4px 10px;
+  margin: 6px 0;
+  padding: 10px 13px;
   transition: border-color 0.18s, background 0.18s;
 }
 
@@ -432,30 +433,31 @@ h3 {
   grid-column: 2 / 4;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
-  padding-top: 9px;
+  gap: 10px;
+  padding-top: 3px;
   color: #c4cbc0;
   font-size: 13px;
 }
 
+.on-hand-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.on-hand-copy small {
+  color: #9da69b;
+  font-size: 11px;
+}
+
 .shopping-item label input {
-  width: 112px;
-  height: 38px;
+  width: 96px;
+  height: 32px;
   padding: 0 10px;
   border: 1px solid #41483d;
   border-radius: 9px;
   background: #121511;
   color: #f1f3ee;
-}
-
-.shopping-item > small {
-  grid-column: 2 / 4;
-  color: #dca382;
-  font-size: 12px;
-}
-
-.shopping-item:has(input[type="checkbox"]:checked) > small {
-  color: var(--accent);
 }
 
 input[type="checkbox"] {
@@ -656,8 +658,8 @@ nav small {
   }
 
   .shopping-item {
-    gap: 7px 9px;
-    padding: 14px 13px;
+    gap: 4px 8px;
+    padding: 9px 11px;
   }
 
   .shopping-item > span {
@@ -666,7 +668,16 @@ nav small {
   }
 
   .shopping-item label input {
-    width: 92px;
+    width: 82px;
+    height: 30px;
+  }
+
+  .on-hand-copy {
+    gap: 5px;
+  }
+
+  .on-hand-copy small {
+    font-size: 10px;
   }
 
   .nutrition {
