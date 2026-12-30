@@ -224,6 +224,7 @@ h3 {
 }
 
 .good,
+.partial-ready,
 .needs {
   display: flex;
   align-items: center;
@@ -234,18 +235,24 @@ h3 {
 }
 
 .good::before,
+.partial-ready::before,
 .needs::before {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px #e89a5518;
+  background: #35d47f;
+  box-shadow: 0 0 0 3px #35d47f20;
   content: "";
 }
 
+.partial-ready::before {
+  background: #ff861f;
+  box-shadow: 0 0 0 3px #ff861f20;
+}
+
 .needs::before {
-  background: #e5a078;
-  box-shadow: 0 0 0 3px #e5a07818;
+  background: #ef4444;
+  box-shadow: 0 0 0 3px #ef444420;
 }
 
 .meal-card,

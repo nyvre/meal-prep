@@ -45,7 +45,7 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
         })}
       </div>
       <h2>{new Date(`${day.date}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long' })}</h2>
-      {dayAvailability !== 'unplanned' && <p className={dayAvailability === 'complete' ? 'good' : 'needs'}>{statusText}</p>}
+      {dayAvailability !== 'unplanned' && <p className={dayAvailability === 'complete' ? 'good' : dayAvailability === 'partial' ? 'partial-ready' : 'needs'}>{statusText}</p>}
       {slots.map(slot => {
         const meal = day.meals[slot];
         const key = `${day.date}:${slot}`;
