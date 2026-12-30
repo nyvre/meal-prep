@@ -1,21 +1,32 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { MealPlan, MealSlot } from '../types/mealPlan';
 import { DEFAULT_MEAL_SLOTS } from '../types/mealPlan';
 import { calculateAvailability } from '../services/shopping';
-import { localDateKey } from '../services/dates';
+import { localDateKey, planDateRangeLabel } from '../services/dates';
 import { MealCard } from '../components/MealCard';
 
 const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-export function MealPlanPage({ plan, available }: { plan: MealPlan; available: Record<string, number> }) {
+export function MealPlanPage({ plan, available, canGoPrevious, canGoNext, onPrevious, onNext }: {
+  plan: MealPlan;
+  available: Record<string, number>;
+  canGoPrevious: boolean;
+  canGoNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
   const days = plan.days.filter((day): day is NonNullable<typeof day> => day !== null);
   const today = localDateKey();
   const [selected, setSelected] = useState(days.some(day => day.date === today) ? today : days[0]?.date ?? '');
   const [manual, setManual] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    setSelected(days.some(day => day.date === today) ? today : days[0]?.date ?? '');
+    setManual({});
+  }, [plan, today]);
   const day = days.find(candidate => candidate.date === selected) ?? days[0];
   const state = calculateAvailability(plan, available, today);
 
-  if (!day) return <main><h1>{plan.name}</h1><p>No days are available in this plan.</p></main>;
+  if (!day) return <main><PlanHeading dateRange={planDateRangeLabel(plan.weekStartsOn)} canGoPrevious={canGoPrevious} canGoNext={canGoNext} onPrevious={onPrevious} onNext={onNext} /><p>No days are available in this plan.</p></main>;
 
   const slots = Object.keys(day.meals);
   const hour = new Date().getHours();
@@ -35,7 +46,7 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
   return (
     <main>
       <p className="eyebrow">YOUR WEEK</p>
-      <h1>{plan.name}</h1>
+      <PlanHeading dateRange={planDateRangeLabel(plan.weekStartsOn)} canGoPrevious={canGoPrevious} canGoNext={canGoNext} onPrevious={onPrevious} onNext={onNext} />
       <div className="day-tabs">
         {days.map(dayOption => {
           const date = new Date(`${dayOption.date}T12:00:00`);
@@ -62,4 +73,18 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
       })}
     </main>
   );
+}
+
+function PlanHeading({ dateRange, canGoPrevious, canGoNext, onPrevious, onNext }: {
+  dateRange: string;
+  canGoPrevious: boolean;
+  canGoNext: boolean;
+  onPrevious: () => void;
+  onNext: () => void;
+}) {
+  return <div className="plan-heading">
+    <button className="plan-arrow" type="button" aria-label="Previous meal plan" disabled={!canGoPrevious} onClick={onPrevious}>←</button>
+    <h1>{dateRange}</h1>
+    <button className="plan-arrow" type="button" aria-label="Next meal plan" disabled={!canGoNext} onClick={onNext}>→</button>
+  </div>;
 }

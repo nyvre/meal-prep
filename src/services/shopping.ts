@@ -1,7 +1,7 @@
 import { PRODUCT_BY_ID, toCatalogQuantity } from '../data/products';
 import type { MealPlan, MealSlot, ProductCategory, Unit } from '../types/mealPlan';
 export type AvailabilityStatus = 'complete' | 'partial' | 'missing' | 'unplanned' | 'past';
-const factors: Partial<Record<Unit, [string,number]>> = { g:['mass',1],kg:['mass',1000],ml:['volume',1],l:['volume',1000] };
+const factors: Partial<Record<Unit, [string,number]>> = { g:['mass',1],kg:['mass',1000],ml:['volume',1],l:['volume',1000],tsp:['volume',5],tbsp:['volume',15] };
 export function toBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? { kind:f[0], quantity:quantity*f[1], unit:f[0]==='mass'?'g' as Unit:'ml' as Unit } : { kind:unit, quantity, unit }; }
 export function fromBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? quantity/f[1] : quantity; }
 export function aggregateIngredients(plan: MealPlan, fromDate?: string) {
@@ -13,16 +13,16 @@ export function aggregateIngredients(plan: MealPlan, fromDate?: string) {
       for (const ingredient of meal.ingredients) {
         const product = PRODUCT_BY_ID.get(ingredient.productId);
         const base = toBase(ingredient.quantity, ingredient.unit);
-        const quantity = product ? toCatalogQuantity(ingredient.quantity, ingredient.unit, product.unit) : base.quantity;
-        const unit = product?.unit ?? base.unit;
-        if (quantity === undefined) throw new Error(`Product ${ingredient.productId} uses a unit incompatible with its catalog unit.`);
+        const catalogQuantity = product ? toCatalogQuantity(ingredient.quantity, ingredient.unit, product.unit) : undefined;
+        const tracked = !!product && catalogQuantity !== undefined;
+        const quantity = catalogQuantity ?? base.quantity;
+        const unit = tracked && product ? product.unit : base.unit;
         const found = map.get(ingredient.productId);
-        if (found && found.unit !== unit) throw new Error(`Product ${ingredient.productId} uses incompatible units.`);
         const name = product?.name ?? ingredient.name;
         const category = product?.category ?? ingredient.category ?? 'Other';
-        if (found && found.name.toLocaleLowerCase() !== name.toLocaleLowerCase()) throw new Error(`Product ${ingredient.productId} has inconsistent names.`);
-        if (found && found.category !== category) throw new Error(`Product ${ingredient.productId} has inconsistent categories.`);
-        const row = found ?? { productId: ingredient.productId, name, unit, category, tracked: !!product, required: 0, allocations: [] };
+        const row = found ?? { productId: ingredient.productId, name, unit, category, tracked, required: 0, allocations: [] };
+        if (found && (found.unit !== unit || found.name.toLocaleLowerCase() !== name.toLocaleLowerCase() || found.category !== category)) row.tracked = false;
+        row.tracked = row.tracked && tracked;
         row.required += quantity;
         row.allocations.push({ date: day.date, slot, quantity, mealName: meal.name });
         map.set(ingredient.productId, row);
@@ -35,6 +35,7 @@ export function calculateAvailability(plan: MealPlan, available: Record<string,n
   const products = aggregateIngredients(plan, fromDate), meals: Record<string,{total:number;available:number}> = {};
   for (const day of plan.days) if(day && (!fromDate || day.date >= fromDate)) for (const slot of Object.keys(day.meals)) { const meal=day.meals[slot]; if(meal) meals[`${day.date}:${slot}`]={total:meal.ingredients.length,available:0}; }
   for (const product of products) {
+    if (!product.tracked) continue;
     let remaining = Math.max(0,available[product.productId] ?? 0);
     for (const use of product.allocations) { const key=`${use.date}:${use.slot}`; if(remaining + 1e-8 >= use.quantity) { meals[key].available++; remaining-=use.quantity; } }
   }

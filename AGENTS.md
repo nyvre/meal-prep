@@ -12,4 +12,4 @@ Personal preference files matching `*-preferences.md` and generated weekly plans
 
 ## App versioning
 
-The app version is shown in Settings. The Pantry release is `0.2.0`. Before each future commit, increment only the patch number in both `package.json` and `package-lock.json`. Increment the minor version only when the user explicitly requests it. Keep the displayed version sourced from `package.json`.
+The app version is shown in Settings. The Pantry release started at `0.2.0`. Before each future commit, increment only the patch number in both `package.json` and `package-lock.json`. Increment the minor version only when the user explicitly requests it. Keep the displayed version sourced from `package.json`.

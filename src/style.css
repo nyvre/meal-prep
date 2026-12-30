@@ -94,6 +94,40 @@ main {
   padding: 36px 24px 116px;
 }
 
+.plan-heading {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 42px;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+
+.plan-heading h1 {
+  margin: 0;
+  text-align: center;
+  font-size: clamp(20px, 5vw, 29px);
+  line-height: 1.2;
+}
+
+.plan-arrow {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 24px;
+}
+
+.plan-arrow:disabled {
+  cursor: default;
+  color: #62685f;
+  opacity: 0.55;
+}
+
 h1,
 h2,
 h3,

@@ -7,6 +7,7 @@ import { findOverlappingPlanDates, parseMealPlanJson } from './services/validati
 import { MealPlanPage } from './pages/MealPlanPage';
 import { PantryPage } from './pages/PantryPage';
 import { ShoppingPage } from './pages/ShoppingPage';
+import { planDateRangeLabel } from './services/dates';
 
 export function App() {
   const [plans, setPlans] = useState<StoredPlan[]>([]);
@@ -18,6 +19,8 @@ export function App() {
   const [preview, setPreview] = useState<MealPlan>();
   const [previewWarnings, setPreviewWarnings] = useState<PlanWarning[]>([]);
   const available = useMemo(() => Object.fromEntries(pantry.map(item => [item.productId, item.quantity])), [pantry]);
+  const datedPlans = useMemo(() => [...plans].sort((a, b) => a.plan.weekStartsOn.localeCompare(b.plan.weekStartsOn)), [plans]);
+  const activePlanIndex = active ? datedPlans.findIndex(plan => plan.id === active.id) : -1;
 
   useEffect(() => {
     let mounted = true;
@@ -72,6 +75,11 @@ export function App() {
     setActive(plan);
     setTab('plan');
     await saveSettings({ activePlanId: plan.id, language: 'en' });
+  }
+
+  function navigatePlan(direction: -1 | 1) {
+    const destination = datedPlans[activePlanIndex + direction];
+    if (destination) void choose(destination);
   }
 
   async function importFile(file: File) {
@@ -146,7 +154,7 @@ export function App() {
       <button className="icon-button" aria-label="Open settings" onClick={() => setTab('settings')}>⚙</button>
     </header>
     {tab === 'plan' && (active
-      ? <MealPlanPage plan={active.plan} available={available} />
+      ? <MealPlanPage plan={active.plan} available={available} canGoPrevious={activePlanIndex > 0} canGoNext={activePlanIndex >= 0 && activePlanIndex < datedPlans.length - 1} onPrevious={() => navigatePlan(-1)} onNext={() => navigatePlan(1)} />
       : <EmptyState onImport={() => setTab('settings')} />)}
     {tab === 'shop' && (active
       ? <ShoppingPage plan={active.plan} available={available} onQuantityChange={updatePantry} />
@@ -161,7 +169,7 @@ export function App() {
     </nav>
     {error && <pre className="error" role="alert">{error}</pre>}
     {preview && <div className="modal"><article>
-      <h2>Import “{preview.name}”?</h2>
+      <h2>Import plan for {planDateRangeLabel(preview.weekStartsOn)}?</h2>
       <p>{preview.days.length} days in this plan.</p>
       {previewWarnings.length > 0 && <div className="import-warnings"><b>Pantry tracking warnings</b><ul>{previewWarnings.map(warning => <li key={warning.productId}>{warning.message}</li>)}</ul></div>}
       <button onClick={() => { setPreview(undefined); setPreviewWarnings([]); }}>Cancel</button>
@@ -191,8 +199,8 @@ function Settings({ plans, choose, remove, rename, importFile }: {
     <h2>Your meal plans</h2>
     {plans.length === 0 && <p>No plans imported yet.</p>}
     {plans.map(plan => <section className="row" key={plan.id}>
-      <button onClick={() => choose(plan)}>{plan.plan.name}</button>
-      <button onClick={() => rename(plan, window.prompt('New name', plan.plan.name) ?? plan.plan.name)}>Rename</button>
+      <button onClick={() => choose(plan)}>{planDateRangeLabel(plan.plan.weekStartsOn)}</button>
+      <button onClick={() => rename(plan, window.prompt('Plan note', plan.plan.name) ?? plan.plan.name)}>Edit note</button>
       <button onClick={() => remove(plan)}>Delete</button>
     </section>)}
     <p className="app-version">Version {packageJson.version}</p>

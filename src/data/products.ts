@@ -67,6 +67,8 @@ export function searchProducts(query: string) {
 }
 
 export function toCatalogQuantity(quantity: number, unit: Unit, target: ProductDefinition['unit']): number | undefined {
+  if (target === 'ml' && unit === 'tsp') return quantity * 5;
+  if (target === 'ml' && unit === 'tbsp') return quantity * 15;
   const baseUnit = unit === 'kg' ? 'g' : unit === 'l' ? 'ml' : unit;
   const baseQuantity = unit === 'kg' ? quantity * 1000 : unit === 'l' ? quantity * 1000 : quantity;
   return baseUnit === target ? baseQuantity : undefined;
