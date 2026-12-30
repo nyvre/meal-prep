@@ -687,3 +687,10 @@ nav small {
     transition: none !important;
   }
 }
+
+.shopping-category > h2 {
+  margin: 24px 0 8px;
+  color: #d2c4b5;
+  font-size: 17px;
+  letter-spacing: -0.015em;
+}

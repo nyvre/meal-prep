@@ -1,4 +1,4 @@
-import type { MealPlan, Unit } from '../types/mealPlan';
+import { PRODUCT_CATEGORIES, type MealPlan, type Unit } from '../types/mealPlan';
 const units: Unit[] = ['g','kg','ml','l','pcs','tsp','tbsp'];
 type Issue = { path: string; message: string };
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -40,6 +40,7 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
         if (typeof ing.name !== 'string' || !ing.name.trim()) add(`${ip}.name`, 'A product name is required.');
         if (typeof ing.quantity !== 'number' || !Number.isFinite(ing.quantity) || ing.quantity <= 0) add(`${ip}.quantity`, 'Quantity must be a number greater than zero.');
         if (!units.includes(ing.unit as Unit)) add(`${ip}.unit`, `Allowed units: ${units.join(', ')}.`);
+        if ('category' in ing && !PRODUCT_CATEGORIES.includes(ing.category as typeof PRODUCT_CATEGORIES[number])) add(`${ip}.category`, `Choose a category: ${PRODUCT_CATEGORIES.join(', ')}.`);
         if (typeof ing.productId === 'string' && typeof ing.name === 'string') {
           const previous = seenProducts.get(ing.productId);
           if (previous && previous.toLocaleLowerCase() !== ing.name.trim().toLocaleLowerCase()) add(`${ip}.productId`, `This product ID is already used by „${previous}”.`);

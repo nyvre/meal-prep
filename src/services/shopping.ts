@@ -1,15 +1,18 @@
-import type { MealPlan, MealSlot, Unit } from '../types/mealPlan';
+import type { MealPlan, MealSlot, ProductCategory, Unit } from '../types/mealPlan';
 const factors: Partial<Record<Unit, [string,number]>> = { g:['mass',1],kg:['mass',1000],ml:['volume',1],l:['volume',1000] };
 export function toBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? { kind:f[0], quantity:quantity*f[1], unit:f[0]==='mass'?'g' as Unit:'ml' as Unit } : { kind:unit, quantity, unit }; }
 export function fromBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? quantity/f[1] : quantity; }
 export function aggregateIngredients(plan: MealPlan) {
-  const map = new Map<string,{ productId:string; name:string; unit:Unit; required:number; allocations:{date:string;slot:MealSlot;quantity:number;mealName:string}[] }>();
+  const map = new Map<string,{ productId:string; name:string; unit:Unit; category:ProductCategory; required:number; allocations:{date:string;slot:MealSlot;quantity:number;mealName:string}[] }>();
   for (const day of plan.days.filter((d): d is NonNullable<typeof d> => d !== null).sort((a,b)=>a.date.localeCompare(b.date))) for (const slot of Object.keys(day.meals)) {
     const meal = day.meals[slot]; if (!meal) continue;
     for (const i of meal.ingredients) {
       const base = toBase(i.quantity,i.unit), found = map.get(i.productId);
       if (found && found.unit !== base.unit) throw new Error(`Produkt ${i.productId} używa niezgodnych jednostek.`);
-      const row = found ?? {productId:i.productId,name:i.name,unit:base.unit,required:0,allocations:[]};
+      const category = i.category ?? 'Other';
+      if (found && found.category !== category && found.category !== 'Other' && category !== 'Other') throw new Error(`Produkt ${i.productId} ma niespójną kategorię.`);
+      const row = found ?? {productId:i.productId,name:i.name,unit:base.unit,category,required:0,allocations:[]};
+      if (row.category === 'Other' && category !== 'Other') row.category = category;
       if (found && found.name.toLocaleLowerCase() !== i.name.toLocaleLowerCase()) throw new Error(`Produkt ${i.productId} ma niespójną nazwę.`);
       row.required += base.quantity; row.allocations.push({date:day.date,slot,quantity:base.quantity,mealName:meal.name}); map.set(i.productId,row);
     }

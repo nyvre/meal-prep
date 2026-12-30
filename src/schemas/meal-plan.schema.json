@@ -111,6 +111,19 @@
                       "tsp",
                       "tbsp"
                     ]
+                  },
+                  "category": {
+                    "type": "string",
+                    "enum": [
+                      "Meat & dairy",
+                      "Fruit & vegetables",
+                      "Grains & bakery",
+                      "Pantry",
+                      "Frozen",
+                      "Other"
+                    ],
+                    "default": "Other",
+                    "description": "Shopping-list category for this product. Older plans without a category are treated as Other."
                   }
                 }
               }

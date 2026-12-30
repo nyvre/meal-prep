@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { MealPlan, Unit } from '../types/mealPlan';
+import { PRODUCT_CATEGORIES, type MealPlan, type Unit } from '../types/mealPlan';
 import { calculateAvailability, fromBase, toBase } from '../services/shopping';
 
 type ShoppingPageProps = {
@@ -14,6 +14,10 @@ export function ShoppingPage({ plan, available, onChange }: ShoppingPageProps) {
     [plan, available],
   );
   const [draft, setDraft] = useState<Record<string, string>>({});
+  const groups = PRODUCT_CATEGORIES.map(category => ({
+    category,
+    products: state.products.filter(product => product.category === category),
+  })).filter(group => group.products.length > 0);
 
   function updateAvailable(productId: string, value: string, unit: Unit) {
     setDraft((current) => ({ ...current, [productId]: value }));
@@ -33,7 +37,9 @@ export function ShoppingPage({ plan, available, onChange }: ShoppingPageProps) {
         Check off what you have, or enter the amount on hand.
       </p>
 
-      {state.products.map((product) => {
+      {groups.map(group => <section className="shopping-category" key={group.category}>
+        <h2>{group.category}</h2>
+        {group.products.map((product) => {
         const have = available[product.productId] ?? 0;
         const complete = have >= product.required;
         const displayedAmount =
@@ -90,7 +96,8 @@ export function ShoppingPage({ plan, available, onChange }: ShoppingPageProps) {
             </small>
           </section>
         );
-      })}
+        })}
+      </section>)}
     </main>
   );
 }
