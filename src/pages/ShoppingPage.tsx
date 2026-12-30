@@ -1,18 +1,24 @@
 import { useMemo, useState } from 'react';
-import { PRODUCT_CATEGORIES, type MealPlan } from '../types/mealPlan';
+import { PRODUCT_CATEGORIES, type MealPlan, type SharedShoppingList } from '../types/mealPlan';
 import { calculateAvailability, fromBase } from '../services/shopping';
 import { localDateKey } from '../services/dates';
+import { getShareDeviceId } from '../services/sharedShopping';
+import { SharedShoppingPanel } from './SharedShoppingPanel';
 
 type ShoppingPageProps = {
   plan: MealPlan;
   available: Record<string, number>;
+  sharedLists: SharedShoppingList[];
   onQuantityChange: (productId: string, quantity: number) => void;
+  onImportSharedList: (list: Omit<SharedShoppingList, 'importedAt' | 'updatedAt'>) => Promise<void>;
+  onRemoveSharedList: (listId: string) => Promise<void>;
 };
 
-export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPageProps) {
+export function ShoppingPage({ plan, available, sharedLists, onQuantityChange, onImportSharedList, onRemoveSharedList }: ShoppingPageProps) {
   const today = localDateKey();
   const ranges = useMemo(() => makeDateRanges(plan, today), [plan, today]);
   const [rangeId, setRangeId] = useState('whole');
+  const [section, setSection] = useState<'mine' | 'shared'>('mine');
   const selectedRange = ranges.find(range => range.id === rangeId) ?? ranges[0];
   const state = useMemo(() => calculateAvailability(plan, available, selectedRange.startDate, selectedRange.endDate), [plan, available, selectedRange]);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -20,6 +26,19 @@ export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPage
     category,
     products: state.products.filter(product => product.category === category),
   })).filter(group => group.products.length > 0);
+  const shareDeviceId = useMemo(() => getShareDeviceId(), []);
+  const ownItems = useMemo(() => state.products.flatMap(product => {
+    const have = product.tracked ? available[product.productId] ?? 0 : 0;
+    const quantity = Math.max(0, product.required - have);
+    return quantity > 0 ? [{
+      productId: product.productId,
+      name: product.name,
+      quantity,
+      unit: product.unit,
+      category: product.category,
+      dates: [...new Set(product.allocations.map(allocation => allocation.date))].sort(),
+    }] : [];
+  }), [available, state]);
 
   function updateAvailable(productId: string, value: string) {
     setDraft(current => ({ ...current, [productId]: value }));
@@ -34,6 +53,27 @@ export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPage
     <main>
       <h1 className="shopping-heading">Shopping list</h1>
       <p className="shopping-intro">Only today’s and upcoming meals are included. Pantry amounts are shared with the Pantry tab.</p>
+      <div className="shopping-subtabs" role="tablist" aria-label="Shopping lists">
+        <button type="button" role="tab" aria-selected={section === 'mine'} className={section === 'mine' ? 'selected' : ''} onClick={() => setSection('mine')}>My shopping</button>
+        <button type="button" role="tab" aria-selected={section === 'shared'} className={section === 'shared' ? 'selected' : ''} onClick={() => setSection('shared')}>Shared shopping</button>
+      </div>
+      {section === 'shared' && <>
+        <label className="shopping-date-filter">
+          <span>Show meals</span>
+          <select aria-label="Choose shared shopping date range" value={selectedRange.id} onChange={event => setRangeId(event.target.value)}>
+            {ranges.map(range => <option key={range.id} value={range.id}>{range.label}</option>)}
+          </select>
+        </label>
+        <SharedShoppingPanel
+          ownItems={ownItems}
+          ownSourceId={shareDeviceId}
+          weekStartsOn={plan.weekStartsOn}
+          lists={sharedLists}
+          onImport={onImportSharedList}
+          onRemove={onRemoveSharedList}
+        />
+      </>}
+      {section === 'mine' && <>
       <label className="shopping-date-filter">
         <span>Show meals</span>
         <select aria-label="Choose shopping list date range" value={selectedRange.id} onChange={event => setRangeId(event.target.value)}>
@@ -79,6 +119,7 @@ export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPage
           </section>;
         })}
       </section>)}
+      </>}
     </main>
   );
 }

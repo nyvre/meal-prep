@@ -1,10 +1,10 @@
 import { openDB } from 'idb';
 import { canonicalProductId, PRODUCT_BY_ID } from '../data/products';
-import type { ConsumedDay, PantryItem, Settings, StoredPlan } from '../types/mealPlan';
+import type { ConsumedDay, PantryItem, Settings, SharedShoppingList, StoredPlan } from '../types/mealPlan';
 import { localDateKey } from '../services/dates';
 import { plannedPantryUsage, quantityAfterUsage } from '../services/pantry';
 
-const database = openDB('meal-planner', 2, {
+const database = openDB('meal-planner', 3, {
   upgrade(db, oldVersion) {
     if (oldVersion < 1) {
       db.createObjectStore('plans', { keyPath: 'id' });
@@ -14,6 +14,7 @@ const database = openDB('meal-planner', 2, {
       db.createObjectStore('pantry', { keyPath: 'productId' });
       db.createObjectStore('deductions', { keyPath: 'date' });
     }
+    if (oldVersion < 3) db.createObjectStore('shared-shopping-lists', { keyPath: 'listId' });
   },
 });
 
@@ -33,6 +34,9 @@ export async function saveSettings(patch: Partial<Settings>) {
 }
 
 export const listPantry = async () => (await database).getAll('pantry') as Promise<PantryItem[]>;
+export const listSharedShoppingLists = async () => (await database).getAll('shared-shopping-lists') as Promise<SharedShoppingList[]>;
+export const saveSharedShoppingList = async (list: SharedShoppingList) => (await database).put('shared-shopping-lists', list);
+export const deleteSharedShoppingList = async (listId: string) => (await database).delete('shared-shopping-lists', listId);
 export const deletePantryItem = async (productId: string) => (await database).delete('pantry', canonicalProductId(productId));
 
 export async function setPantryQuantity(productId: string, quantity: number) {

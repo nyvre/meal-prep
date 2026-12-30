@@ -1,0 +1,173 @@
+import type { IScannerControls } from '@zxing/browser';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { PRODUCT_CATEGORIES, type SharedShoppingList, type SharedShoppingProduct } from '../types/mealPlan';
+import { makeSharedShoppingQrPayload, parseSharedShoppingQrPayload } from '../services/sharedShopping';
+import { planDateRangeLabel } from '../services/dates';
+
+type SharedShoppingPanelProps = {
+  ownItems: SharedShoppingProduct[];
+  ownSourceId: string;
+  weekStartsOn: string;
+  lists: SharedShoppingList[];
+  onImport: (list: Omit<SharedShoppingList, 'importedAt' | 'updatedAt'>) => Promise<void>;
+  onRemove: (listId: string) => Promise<void>;
+};
+
+type CombinedProduct = SharedShoppingProduct & { sources: string[] };
+
+export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists, onImport, onRemove }: SharedShoppingPanelProps) {
+  const [sourceName, setSourceName] = useState(() => localStorage.getItem('meal-prep-share-name') ?? 'My list');
+  const [qrImage, setQrImage] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [message, setMessage] = useState('');
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const controlsRef = useRef<IScannerControls>();
+  const ownList = useMemo<SharedShoppingList>(() => ({
+    listId: `${ownSourceId}:${weekStartsOn}`,
+    sourceId: ownSourceId,
+    sourceName: sourceName.trim() || 'My list',
+    weekStartsOn,
+    items: ownItems,
+    importedAt: 0,
+    updatedAt: Date.now(),
+  }), [ownItems, ownSourceId, sourceName, weekStartsOn]);
+
+  const combined = useMemo(() => {
+    const products = new Map<string, CombinedProduct>();
+    const sources = [{ name: ownList.sourceName, items: ownList.items }, ...lists.map(list => ({ name: list.sourceName, items: list.items }))];
+    for (const source of sources) for (const item of source.items) {
+      const current = products.get(item.productId);
+      if (current) {
+        current.quantity += item.quantity;
+        current.dates = [...new Set([...current.dates, ...item.dates])].sort();
+        if (!current.sources.includes(source.name)) current.sources.push(source.name);
+      } else products.set(item.productId, { ...item, dates: [...item.dates], sources: [source.name] });
+    }
+    return [...products.values()];
+  }, [lists, ownList]);
+  const groups = PRODUCT_CATEGORIES.map(category => ({ category, items: combined.filter(item => item.category === category) })).filter(group => group.items.length > 0);
+
+  useEffect(() => {
+    if (!scanning || !videoRef.current) return;
+    let active = true;
+    let localControls: IScannerControls | undefined;
+    const startScanner = async () => {
+      try {
+        const { BrowserQRCodeReader } = await import('@zxing/browser');
+        if (!active || !videoRef.current) return;
+        const reader = new BrowserQRCodeReader();
+        localControls = await reader.decodeFromVideoDevice(undefined, videoRef.current, (result, _error, controls) => {
+          controlsRef.current = controls;
+          if (!result || !active) return;
+          active = false;
+          controls.stop();
+          setScanning(false);
+          void importQr(result.getText());
+        });
+        controlsRef.current = localControls;
+        if (!active) localControls.stop();
+      } catch (error) {
+        if (!active) return;
+        active = false;
+        setScanning(false);
+        setMessage(`Camera could not start: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    };
+    void startScanner();
+    return () => {
+      active = false;
+      localControls?.stop();
+      if (controlsRef.current === localControls) controlsRef.current = undefined;
+    };
+  }, [scanning]);
+
+  function changeSourceName(value: string) {
+    const trimmed = value.slice(0, 60);
+    setSourceName(trimmed);
+    localStorage.setItem('meal-prep-share-name', trimmed);
+  }
+
+  async function showQr() {
+    setMessage('');
+    try {
+      const { toDataURL } = await import('qrcode');
+      const data = await toDataURL(makeSharedShoppingQrPayload(ownList), { errorCorrectionLevel: 'L', margin: 1, width: 360 });
+      setQrImage(data);
+    } catch (error) {
+      setMessage(`Could not make a QR code: ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+
+  async function importQr(text: string) {
+    try {
+      const incoming = parseSharedShoppingQrPayload(text);
+      if (incoming.sourceId === ownSourceId) {
+        setMessage('This is your own shopping list QR code. Scan the other person’s code instead.');
+        return;
+      }
+      await onImport(incoming);
+      setMessage(`Added or updated ${incoming.sourceName}’s list. Scanning it again will update this same list.`);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  return <section className="shared-shopping-panel">
+    <h2>Shared shopping</h2>
+    <p className="shopping-intro">Each person shows their QR code and scans the other person’s. Re-scanning a list updates it instead of adding a duplicate.</p>
+    <label className="shared-name-field">
+      <span>Your list label</span>
+      <input value={sourceName} maxLength={60} onChange={event => changeSourceName(event.target.value)} />
+    </label>
+    <div className="shared-qr-actions">
+      <button type="button" onClick={() => void showQr()}>Show my QR code</button>
+      <button type="button" onClick={() => { setMessage(''); setScanning(true); }}>Scan a list</button>
+    </div>
+    {message && <p className="shared-message" role="status">{message}</p>}
+
+    <h3>Combined shopping list</h3>
+    {groups.length === 0 && <p>No products are needed in these lists.</p>}
+    {groups.map(group => <section className="shopping-category" key={group.category}>
+      <h3>{group.category}</h3>
+      {group.items.map(item => <article className="shared-product" key={item.productId}>
+        <b>{item.name}</b>
+        <span>{formatQuantity(item.quantity)} {item.unit}</span>
+        <small>{item.sources.join(' + ')} · {item.dates.map(formatDate).join(' · ') || 'No dates'}</small>
+      </article>)}
+    </section>)}
+
+    <h3>Lists included</h3>
+    <article className="shared-list-entry">
+      <div><b>{ownList.sourceName}</b><small>{planDateRangeLabel(weekStartsOn)} · {ownItems.length} products</small></div>
+      <span>This phone</span>
+    </article>
+    {lists.map(list => <article className="shared-list-entry" key={list.listId}>
+      <div><b>{list.sourceName}</b><small>{planDateRangeLabel(list.weekStartsOn)} · {list.items.length} products</small></div>
+      <button type="button" onClick={() => void onRemove(list.listId)}>Remove list</button>
+    </article>)}
+
+    {qrImage && <div className="modal" role="dialog" aria-modal="true" aria-label="Your shopping list QR code">
+      <article className="shared-qr-dialog">
+        <h2>Scan to add {ownList.sourceName}</h2>
+        <p>{planDateRangeLabel(weekStartsOn)} · {ownItems.length} products</p>
+        <img src={qrImage} alt={`QR code for ${ownList.sourceName}’s shopping list`} />
+        <button type="button" onClick={() => setQrImage('')}>Done</button>
+      </article>
+    </div>}
+    {scanning && <div className="modal" role="dialog" aria-modal="true" aria-label="Scan a shopping list QR code">
+      <article className="shared-scan-dialog">
+        <h2>Scan their list</h2>
+        <video ref={videoRef} muted playsInline />
+        <button type="button" onClick={() => { setScanning(false); controlsRef.current?.stop(); }}>Cancel</button>
+      </article>
+    </div>}
+  </section>;
+}
+
+function formatQuantity(quantity: number) {
+  return Number(quantity.toFixed(2)).toLocaleString('en-US');
+}
+
+function formatDate(date: string) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}

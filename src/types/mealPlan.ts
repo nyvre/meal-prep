@@ -12,3 +12,22 @@ export const DEFAULT_MEAL_SLOTS = ['breakfast', 'dinner', 'supper'] as const;
 
 export interface PantryItem { productId: string; quantity: number; updatedAt: number }
 export interface ConsumedDay { date: string; planId: string; deductions: Record<string, number>; processedAt: number }
+
+export interface SharedShoppingProduct {
+  productId: string;
+  name: string;
+  quantity: number;
+  unit: Unit;
+  category: ProductCategory;
+  dates: string[];
+}
+
+export interface SharedShoppingList {
+  listId: string;
+  sourceId: string;
+  sourceName: string;
+  weekStartsOn: string;
+  items: SharedShoppingProduct[];
+  importedAt: number;
+  updatedAt: number;
+}

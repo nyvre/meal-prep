@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import packageJson from '../package.json';
-import { deletePantryItem, deletePlan, getSettings, initializePantry, listPantry, listPlans, processElapsedDays, savePlan, saveSettings, setPantryQuantity } from './database/db';
-import type { MealPlan, PantryItem, StoredPlan } from './types/mealPlan';
+import { deletePantryItem, deletePlan, deleteSharedShoppingList, getSettings, initializePantry, listPantry, listPlans, listSharedShoppingLists, processElapsedDays, savePlan, saveSettings, saveSharedShoppingList, setPantryQuantity } from './database/db';
+import type { MealPlan, PantryItem, SharedShoppingList, StoredPlan } from './types/mealPlan';
 import type { PlanWarning } from './services/validation';
 import { findOverlappingPlanDates, parseMealPlanJson } from './services/validation';
 import { MealPlanPage } from './pages/MealPlanPage';
@@ -13,6 +13,7 @@ export function App() {
   const [plans, setPlans] = useState<StoredPlan[]>([]);
   const [active, setActive] = useState<StoredPlan>();
   const [pantry, setPantry] = useState<PantryItem[]>([]);
+  const [sharedLists, setSharedLists] = useState<SharedShoppingList[]>([]);
   const [legacyUnsupportedIds, setLegacyUnsupportedIds] = useState<string[]>([]);
   const [tab, setTab] = useState<'plan' | 'shop' | 'pantry' | 'settings'>('plan');
   const [error, setError] = useState('');
@@ -31,6 +32,7 @@ export function App() {
       if (!mounted) return;
       setPlans(await listPlans());
       setPantry(await listPantry());
+      setSharedLists(await listSharedShoppingLists());
     };
 
     const load = async () => {
@@ -44,6 +46,7 @@ export function App() {
       setPlans(await listPlans());
       setActive(selection);
       setPantry(await listPantry());
+      setSharedLists(await listSharedShoppingLists());
       const updatedSettings = await getSettings();
       setLegacyUnsupportedIds(updatedSettings.pantryLegacyUnsupportedIds ?? []);
     };
@@ -118,6 +121,18 @@ export function App() {
     setPantry(await listPantry());
   }
 
+  async function importSharedList(incoming: Omit<SharedShoppingList, 'importedAt' | 'updatedAt'>) {
+    const existing = sharedLists.find(list => list.listId === incoming.listId);
+    const stored: SharedShoppingList = { ...incoming, importedAt: existing?.importedAt ?? Date.now(), updatedAt: Date.now() };
+    await saveSharedShoppingList(stored);
+    setSharedLists(await listSharedShoppingLists());
+  }
+
+  async function removeSharedList(listId: string) {
+    await deleteSharedShoppingList(listId);
+    setSharedLists(await listSharedShoppingLists());
+  }
+
   async function addPantryProduct(productId: string) {
     if (pantry.some(item => item.productId === productId)) return;
     await setPantryQuantity(productId, 0);
@@ -157,7 +172,7 @@ export function App() {
       ? <MealPlanPage plan={active.plan} available={available} canGoPrevious={activePlanIndex > 0} canGoNext={activePlanIndex >= 0 && activePlanIndex < datedPlans.length - 1} onPrevious={() => navigatePlan(-1)} onNext={() => navigatePlan(1)} />
       : <EmptyState onImport={() => setTab('settings')} />)}
     {tab === 'shop' && (active
-      ? <ShoppingPage plan={active.plan} available={available} onQuantityChange={updatePantry} />
+      ? <ShoppingPage plan={active.plan} available={available} sharedLists={sharedLists} onQuantityChange={updatePantry} onImportSharedList={importSharedList} onRemoveSharedList={removeSharedList} />
       : <EmptyState onImport={() => setTab('settings')} />)}
     {tab === 'pantry' && <PantryPage items={pantry} legacyUnsupportedIds={legacyUnsupportedIds} onAdd={addPantryProduct} onQuantityChange={updatePantry} onRemove={removePantryProduct} />}
     {tab === 'settings' && <Settings plans={plans} choose={choose} remove={removePlan} rename={renamePlan} importFile={importFile} />}

@@ -489,6 +489,156 @@ h3 {
   font: inherit;
 }
 
+.shopping-subtabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 0 0 20px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #121511;
+}
+
+.shopping-subtabs button {
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.shopping-subtabs button.selected {
+  border-color: #60442d;
+  background: #2c241d;
+  color: var(--accent);
+}
+
+.shared-shopping-panel > h2 {
+  margin-bottom: 8px;
+}
+
+.shared-shopping-panel > h3 {
+  margin: 24px 0 10px;
+}
+
+.shared-name-field {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shared-name-field input {
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.shared-qr-actions {
+  display: flex;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.shared-qr-actions button,
+.shared-qr-dialog button,
+.shared-scan-dialog button {
+  min-height: 42px;
+  padding: 8px 13px;
+  border: 1px solid #60442d;
+  border-radius: 11px;
+  background: #2c241d;
+  color: #ffdfbd;
+}
+
+.shared-message {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: #d7ddcf;
+  font-size: 13px;
+}
+
+.shared-product,
+.shared-list-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin: 7px 0;
+  padding: 11px 13px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.shared-product > span,
+.shared-list-entry > span {
+  color: #c4cbc0;
+  font-size: 13px;
+}
+
+.shared-product > small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.shared-list-entry > div {
+  display: grid;
+}
+
+.shared-list-entry small {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.shared-list-entry button {
+  padding: 7px 10px;
+  border: 1px solid #59413c;
+  border-radius: 9px;
+  background: #2c201e;
+  color: #efaaa0;
+  font-size: 12px;
+}
+
+.shared-qr-dialog,
+.shared-scan-dialog {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.shared-qr-dialog h2,
+.shared-scan-dialog h2,
+.shared-qr-dialog p {
+  margin: 0;
+}
+
+.shared-qr-dialog img {
+  width: min(72vw, 320px);
+  height: auto;
+  padding: 8px;
+  border-radius: 12px;
+  background: white;
+}
+
+.shared-scan-dialog video {
+  width: min(76vw, 420px);
+  max-height: 55vh;
+  border-radius: 12px;
+  background: #080908;
+  object-fit: cover;
+}
+
 .shopping-dates {
   grid-column: 2 / -1;
   color: var(--muted);
