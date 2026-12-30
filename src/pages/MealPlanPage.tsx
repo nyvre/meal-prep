@@ -24,7 +24,12 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
       ? [DEFAULT_MEAL_SLOTS[1], 'lunch']
       : [DEFAULT_MEAL_SLOTS[2], DEFAULT_MEAL_SLOTS[1]];
   const current: MealSlot = preferredSlots.find(slot => slots.includes(slot)) ?? slots[0];
-  const ready = state.dayAvailable(day.date);
+  const dayAvailability = state.dayStatus(day.date);
+  const statusText = dayAvailability === 'complete'
+    ? 'Everything is ready'
+    : dayAvailability === 'partial'
+      ? 'Some ingredients are ready'
+      : 'No ingredients are ready';
 
   return (
     <main>
@@ -35,12 +40,12 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
           const date = new Date(`${dayOption.date}T12:00:00`);
           return <button className={selected === dayOption.date ? 'selected day-tab' : 'day-tab'} key={dayOption.date} onClick={() => setSelected(dayOption.date)}>
             <small>{dayNames[date.getDay()]}</small><b>{date.getDate()}</b>
-            <i className={`mini-dot ${state.dayAvailable(dayOption.date) ? 'ok' : 'missing'}`} />
+            <i className={`mini-dot ${state.dayStatus(dayOption.date)}`} role="img" aria-label={`${state.dayStatus(dayOption.date)} ingredients`} />
           </button>;
         })}
       </div>
       <h2>{new Date(`${day.date}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long' })}</h2>
-      <p className={ready ? 'good' : 'needs'}>{ready ? 'Everything is ready' : 'Some ingredients are missing'}</p>
+      <p className={dayAvailability === 'complete' ? 'good' : 'needs'}>{statusText}</p>
       {slots.map(slot => {
         const meal = day.meals[slot];
         const key = `${day.date}:${slot}`;
@@ -51,7 +56,7 @@ export function MealPlanPage({ plan, available }: { plan: MealPlan; available: R
           slot={slot}
           open={manual[key] ?? defaultOpen}
           onToggle={() => setManual({ ...manual, [key]: !(manual[key] ?? defaultOpen) })}
-          available={!meal || state.meals[key]?.available === state.meals[key]?.total}
+          status={state.mealStatus(day.date, slot)}
         />;
       })}
     </main>

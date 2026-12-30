@@ -203,12 +203,19 @@ h3 {
   margin-top: 4px;
 }
 
-.ok {
-  background: var(--accent);
+.complete {
+  background: #35d47f;
+  box-shadow: 0 0 0 3px #35d47f20;
+}
+
+.partial {
+  background: #ff861f;
+  box-shadow: 0 0 0 3px #ff861f20;
 }
 
 .missing {
-  background: #d59573;
+  background: #ef4444;
+  box-shadow: 0 0 0 3px #ef444420;
 }
 
 .good,
