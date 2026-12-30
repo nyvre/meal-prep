@@ -8,7 +8,7 @@ Run `npm install` and then `npm run dev` to start the development server. Use `n
 
 ## Meal plan files
 
-Import a JSON file in the app. The accepted fields and values are documented in [`src/schemas/meal-plan.schema.json`](src/schemas/meal-plan.schema.json). A plan includes a name, the Monday date for its week, and seven consecutive days. Each day has a date and breakfast, lunch, and dinner slots, which can contain a meal or `null`. Meals include ingredients, instructions, preparation time, and nutrition values.
+Import a JSON file in the app. The accepted fields and values are documented in [`src/schemas/meal-plan.schema.json`](src/schemas/meal-plan.schema.json). A plan includes a name, the Monday date for its week, and seven consecutive days. Each day has a date and at least three named meal slots, each of which can contain a meal or `null`. The standard new-plan slots are `breakfast`, `dinner`, and `supper`; legacy `breakfast`, `lunch`, and `dinner` plans remain supported. Add more meals using custom slot names such as `morning snack` or `evening snack`. Meals include ingredients, instructions, preparation time, and nutrition values.
 
 Personal preference files named `*-preferences.md` are ignored by normal Git operations so they can stay local to your machine. Git can still force-add an ignored file with `git add -f`; do not force-add personal preferences to this repository.
 

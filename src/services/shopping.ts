@@ -1,11 +1,10 @@
 import type { MealPlan, MealSlot, Unit } from '../types/mealPlan';
-import { MEAL_SLOTS } from '../types/mealPlan';
 const factors: Partial<Record<Unit, [string,number]>> = { g:['mass',1],kg:['mass',1000],ml:['volume',1],l:['volume',1000] };
 export function toBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? { kind:f[0], quantity:quantity*f[1], unit:f[0]==='mass'?'g' as Unit:'ml' as Unit } : { kind:unit, quantity, unit }; }
 export function fromBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? quantity/f[1] : quantity; }
 export function aggregateIngredients(plan: MealPlan) {
   const map = new Map<string,{ productId:string; name:string; unit:Unit; required:number; allocations:{date:string;slot:MealSlot;quantity:number;mealName:string}[] }>();
-  for (const day of plan.days.filter((d): d is NonNullable<typeof d> => d !== null).sort((a,b)=>a.date.localeCompare(b.date))) for (const slot of MEAL_SLOTS) {
+  for (const day of plan.days.filter((d): d is NonNullable<typeof d> => d !== null).sort((a,b)=>a.date.localeCompare(b.date))) for (const slot of Object.keys(day.meals)) {
     const meal = day.meals[slot]; if (!meal) continue;
     for (const i of meal.ingredients) {
       const base = toBase(i.quantity,i.unit), found = map.get(i.productId);
@@ -19,10 +18,10 @@ export function aggregateIngredients(plan: MealPlan) {
 }
 export function calculateAvailability(plan: MealPlan, available: Record<string,number>) {
   const products = aggregateIngredients(plan), meals: Record<string,{total:number;available:number}> = {};
-  for (const d of plan.days) if(d) for (const slot of MEAL_SLOTS) { const meal=d.meals[slot]; if(meal) meals[`${d.date}:${slot}`]={total:meal.ingredients.length,available:0}; }
+  for (const d of plan.days) if(d) for (const slot of Object.keys(d.meals)) { const meal=d.meals[slot]; if(meal) meals[`${d.date}:${slot}`]={total:meal.ingredients.length,available:0}; }
   for (const product of products) {
     let remaining = Math.max(0,available[product.productId] ?? 0);
     for (const use of product.allocations) { const key=`${use.date}:${use.slot}`; if(remaining + 1e-8 >= use.quantity) { meals[key].available++; remaining-=use.quantity; } }
   }
-  return { products, meals, dayAvailable:(date:string)=>{ const ms=MEAL_SLOTS.map(s=>meals[`${date}:${s}`]).filter(Boolean); return ms.length>0&&ms.every(m=>m.available===m.total); } };
+  return { products, meals, dayAvailable:(date:string)=>{ const ms=Object.entries(meals).filter(([key])=>key.startsWith(`${date}:`)).map(([,value])=>value); return ms.length>0&&ms.every(m=>m.available===m.total); } };
 }

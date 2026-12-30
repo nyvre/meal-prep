@@ -1,5 +1,4 @@
-import type { MealPlan, MealSlot, Unit } from '../types/mealPlan';
-import { MEAL_SLOTS } from '../types/mealPlan';
+import type { MealPlan, Unit } from '../types/mealPlan';
 const units: Unit[] = ['g','kg','ml','l','pcs','tsp','tbsp'];
 type Issue = { path: string; message: string };
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -20,8 +19,16 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
     if (!validDate(day.date)) add(`${p}.date`, 'Use a date in YYYY-MM-DD format.');
     else if (validDate(input.weekStartsOn) && Date.parse(`${day.date}T00:00Z`) !== Date.parse(`${input.weekStartsOn}T00:00Z`) + di * 86400000) add(`${p}.date`, 'Dates must be consecutive, starting at weekStartsOn.');
     if (!obj(day.meals)) { add(`${p}.meals`, 'A meals object is required.'); return; }
-    for (const slot of MEAL_SLOTS as MealSlot[]) {
-      const m = day.meals[slot], mp = `${p}.meals.${slot}`;
+    const slots = Object.keys(day.meals);
+    if (slots.length < 3) add(`${p}.meals`, 'Provide at least three named meal slots.');
+    const normalizedSlots = new Set<string>();
+    for (const slot of slots) {
+      const mp = `${p}.meals.${slot}`;
+      if (!slot.trim()) add(mp, 'Meal slot names cannot be empty.');
+      if (slot.includes(':')) add(mp, 'Meal slot names cannot contain a colon.');
+      if (normalizedSlots.has(slot.trim().toLocaleLowerCase())) add(mp, 'Meal slot names must be unique, ignoring case and surrounding spaces.');
+      normalizedSlots.add(slot.trim().toLocaleLowerCase());
+      const m = day.meals[slot];
       if (m === null) continue;
       if (!obj(m)) { add(mp, 'A meal must be an object or null.'); continue; }
       if (typeof m.name !== 'string' || !m.name.trim()) add(`${mp}.name`, 'A meal name is required.');
