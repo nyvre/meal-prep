@@ -1,4 +1,4 @@
-import { PRODUCT_CATEGORIES, type MealPlan, type Unit } from '../types/mealPlan';
+import { PRODUCT_CATEGORIES, type MealPlan, type ProductCategory, type Unit } from '../types/mealPlan';
 const units: Unit[] = ['g','kg','ml','l','pcs','tsp','tbsp'];
 type Issue = { path: string; message: string };
 const obj = (x: unknown): x is Record<string, unknown> => !!x && typeof x === 'object' && !Array.isArray(x);
@@ -11,7 +11,7 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
   const validDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().slice(0,10) === v;
   if (!validDate(input.weekStartsOn)) add('$.weekStartsOn', 'Use a date in YYYY-MM-DD format.');
   if (!Array.isArray(input.days) || input.days.length !== 7) add('$.days', 'The plan must contain exactly 7 days.');
-  const seenProducts = new Map<string,string>();
+  const seenProducts = new Map<string,{name:string;category?:ProductCategory}>();
   if (Array.isArray(input.days)) input.days.forEach((day, di) => {
     const p = `$.days[${di}]`;
     if (day === null) return;
@@ -42,9 +42,17 @@ export function validateMealPlan(input: unknown): { data?: MealPlan; errors: Iss
         if (!units.includes(ing.unit as Unit)) add(`${ip}.unit`, `Allowed units: ${units.join(', ')}.`);
         if ('category' in ing && !PRODUCT_CATEGORIES.includes(ing.category as typeof PRODUCT_CATEGORIES[number])) add(`${ip}.category`, `Choose a category: ${PRODUCT_CATEGORIES.join(', ')}.`);
         if (typeof ing.productId === 'string' && typeof ing.name === 'string') {
+          const category = PRODUCT_CATEGORIES.includes(ing.category as ProductCategory) ? ing.category as ProductCategory : undefined;
           const previous = seenProducts.get(ing.productId);
-          if (previous && previous.toLocaleLowerCase() !== ing.name.trim().toLocaleLowerCase()) add(`${ip}.productId`, `This product ID is already used by „${previous}”.`);
-          else seenProducts.set(ing.productId, ing.name.trim());
+          if (previous && previous.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase() !== ing.name.trim().replace(/\s+/g, ' ').toLocaleLowerCase()) {
+            add(`${ip}.productId`, `This product ID is already assigned to „${previous.name}”. Reuse the same canonical product name, or give a different product a distinct productId.`);
+          } else if (previous && previous.category && category && previous.category !== category) {
+            add(`${ip}.category`, `This product ID is already assigned to category „${previous.category}”. Use one category consistently for this product.`);
+          } else if (previous && !previous.category && category) {
+            previous.category = category;
+          } else if (!previous) {
+            seenProducts.set(ing.productId, { name: ing.name.trim(), category });
+          }
         }
       });
       if (!Array.isArray(m.instructions) || m.instructions.some(s => typeof s !== 'string' || !s.trim())) add(`${mp}.instructions`, 'Provide an array of non-empty instruction strings.');

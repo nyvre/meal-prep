@@ -91,11 +91,14 @@
                 ],
                 "properties": {
                   "productId": {
-                    "type": "string"
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Stable ID for one canonical product. Reuse an ID only for the same product and exact name throughout the whole week; use distinct IDs for different product names or variants."
                   },
                   "name": {
                     "type": "string",
-                    "minLength": 1
+                    "minLength": 1,
+                    "description": "Use one consistent canonical product name everywhere this productId appears in the plan."
                   },
                   "quantity": {
                     "type": "number",
