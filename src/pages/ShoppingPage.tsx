@@ -11,7 +11,10 @@ type ShoppingPageProps = {
 
 export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPageProps) {
   const today = localDateKey();
-  const state = useMemo(() => calculateAvailability(plan, available, today), [plan, available, today]);
+  const ranges = useMemo(() => makeDateRanges(plan, today), [plan, today]);
+  const [rangeId, setRangeId] = useState('whole');
+  const selectedRange = ranges.find(range => range.id === rangeId) ?? ranges[0];
+  const state = useMemo(() => calculateAvailability(plan, available, selectedRange.startDate, selectedRange.endDate), [plan, available, selectedRange]);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const groups = PRODUCT_CATEGORIES.map(category => ({
     category,
@@ -31,6 +34,12 @@ export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPage
     <main>
       <h1 className="shopping-heading">Shopping list</h1>
       <p className="shopping-intro">Only today’s and upcoming meals are included. Pantry amounts are shared with the Pantry tab.</p>
+      <label className="shopping-date-filter">
+        <span>Show meals</span>
+        <select aria-label="Choose shopping list date range" value={selectedRange.id} onChange={event => setRangeId(event.target.value)}>
+          {ranges.map(range => <option key={range.id} value={range.id}>{range.label}</option>)}
+        </select>
+      </label>
       {groups.length === 0 && <p>There are no upcoming ingredients in this plan.</p>}
       {groups.map(group => <section className="shopping-category" key={group.category}>
         <h2>{group.category}</h2>
@@ -38,6 +47,7 @@ export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPage
           const have = product.tracked ? available[product.productId] ?? 0 : 0;
           const complete = product.tracked && have >= product.required;
           const displayedAmount = draft[product.productId] ?? String(fromBase(have, product.unit));
+          const plannedDates = [...new Set(product.allocations.map(allocation => allocation.date))].map(formatDate);
           return <section className="shopping-item" key={product.productId}>
             <input
               aria-label={`Mark ${product.name} as ${complete ? 'needed' : 'complete'}`}
@@ -48,6 +58,7 @@ export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPage
             />
             <b>{product.name}</b>
             <span>Need {formatQuantity(product.required)} {product.unit}</span>
+            <small className="shopping-dates">For {plannedDates.join(' · ')}</small>
             <label>
               <span className="on-hand-copy">
                 On hand
@@ -70,6 +81,51 @@ export function ShoppingPage({ plan, available, onQuantityChange }: ShoppingPage
       </section>)}
     </main>
   );
+}
+
+type DateRangeOption = { id: string; label: string; startDate: string; endDate: string };
+
+function makeDateRanges(plan: MealPlan, today: string): DateRangeOption[] {
+  const dates = plan.days.flatMap(day => day && day.date >= today ? [day.date] : []).sort();
+  const lastDate = dates[dates.length - 1] ?? today;
+  const tomorrow = addDays(today, 1);
+  const candidates: DateRangeOption[] = [
+    { id: 'whole', label: 'Whole week', startDate: today, endDate: lastDate },
+    { id: 'today', label: 'Today only', startDate: today, endDate: today },
+  ];
+  if (tomorrow <= lastDate) {
+    candidates.push({ id: 'tomorrow', label: 'Tomorrow only', startDate: tomorrow, endDate: tomorrow });
+  }
+  for (const [days, label] of [[3, 'Next 3 days'], [7, 'Next 7 days']] as const) {
+    const endDate = addDays(today, days - 1) < lastDate ? addDays(today, days - 1) : lastDate;
+    candidates.push({ id: `next-${days}`, label, startDate: today, endDate });
+  }
+  for (const date of dates.filter(date => date > today)) {
+    candidates.push({ id: `today-${date}`, label: `Today through ${formatDate(date)}`, startDate: today, endDate: date });
+  }
+  if (tomorrow <= lastDate) {
+    for (const date of dates.filter(date => date > tomorrow)) {
+      candidates.push({ id: `tomorrow-${date}`, label: `Tomorrow through ${formatDate(date)}`, startDate: tomorrow, endDate: date });
+    }
+  }
+
+  const seenRanges = new Set<string>();
+  return candidates.filter(range => {
+    const key = `${range.startDate}:${range.endDate}`;
+    if (seenRanges.has(key)) return false;
+    seenRanges.add(key);
+    return true;
+  });
+}
+
+function addDays(date: string, amount: number) {
+  const value = new Date(`${date}T12:00:00`);
+  value.setDate(value.getDate() + amount);
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
+
+function formatDate(date: string) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 function formatQuantity(quantity: number) {

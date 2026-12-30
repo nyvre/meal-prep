@@ -468,6 +468,32 @@ h3 {
   font-size: 14px;
 }
 
+.shopping-date-filter {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.shopping-date-filter select {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: #f1f3ee;
+  font: inherit;
+}
+
+.shopping-dates {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 12px;
+}
+
 .shopping-item {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr) auto;

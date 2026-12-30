@@ -4,10 +4,11 @@ export type AvailabilityStatus = 'complete' | 'partial' | 'missing' | 'unplanned
 const factors: Partial<Record<Unit, [string,number]>> = { g:['mass',1],kg:['mass',1000],ml:['volume',1],l:['volume',1000],tsp:['volume',5],tbsp:['volume',15] };
 export function toBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? { kind:f[0], quantity:quantity*f[1], unit:f[0]==='mass'?'g' as Unit:'ml' as Unit } : { kind:unit, quantity, unit }; }
 export function fromBase(quantity: number, unit: Unit) { const f = factors[unit]; return f ? quantity/f[1] : quantity; }
-export function aggregateIngredients(plan: MealPlan, fromDate?: string) {
+export function aggregateIngredients(plan: MealPlan, fromDate?: string, toDate?: string) {
   const map = new Map<string,{ productId:string; name:string; unit:Unit; category:ProductCategory; tracked:boolean; required:number; allocations:{date:string;slot:MealSlot;quantity:number;mealName:string}[] }>();
   for (const day of plan.days.filter((d): d is NonNullable<typeof d> => d !== null).sort((a,b)=>a.date.localeCompare(b.date))) {
     if (fromDate && day.date < fromDate) continue;
+    if (toDate && day.date > toDate) continue;
     for (const slot of Object.keys(day.meals)) {
       const meal = day.meals[slot]; if (!meal) continue;
       for (const ingredient of meal.ingredients) {
@@ -31,9 +32,9 @@ export function aggregateIngredients(plan: MealPlan, fromDate?: string) {
   }
   return [...map.values()];
 }
-export function calculateAvailability(plan: MealPlan, available: Record<string,number>, fromDate?: string) {
-  const products = aggregateIngredients(plan, fromDate), meals: Record<string,{total:number;available:number}> = {};
-  for (const day of plan.days) if(day && (!fromDate || day.date >= fromDate)) for (const slot of Object.keys(day.meals)) { const meal=day.meals[slot]; if(meal) meals[`${day.date}:${slot}`]={total:meal.ingredients.length,available:0}; }
+export function calculateAvailability(plan: MealPlan, available: Record<string,number>, fromDate?: string, toDate?: string) {
+  const products = aggregateIngredients(plan, fromDate, toDate), meals: Record<string,{total:number;available:number}> = {};
+  for (const day of plan.days) if(day && (!fromDate || day.date >= fromDate) && (!toDate || day.date <= toDate)) for (const slot of Object.keys(day.meals)) { const meal=day.meals[slot]; if(meal) meals[`${day.date}:${slot}`]={total:meal.ingredients.length,available:0}; }
   for (const product of products) {
     if (!product.tracked) continue;
     let remaining = Math.max(0,available[product.productId] ?? 0);
