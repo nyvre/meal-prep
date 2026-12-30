@@ -617,6 +617,15 @@ h3 {
   text-align: center;
 }
 
+.modal article.shared-qr-dialog {
+  width: min(100%, 560px);
+  padding: 14px;
+}
+
+.shared-qr-modal {
+  padding: 8px;
+}
+
 .shared-qr-dialog h2,
 .shared-scan-dialog h2,
 .shared-qr-dialog p {
@@ -624,7 +633,8 @@ h3 {
 }
 
 .shared-qr-dialog img {
-  width: min(72vw, 320px);
+  width: min(90vw, 520px);
+  max-width: 100%;
   height: auto;
   padding: 8px;
   border-radius: 12px;

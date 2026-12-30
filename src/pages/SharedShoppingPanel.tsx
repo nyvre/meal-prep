@@ -93,7 +93,7 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
       const { toDataURL } = await import('qrcode');
       const payload = await makeSharedShoppingQrPayload(ownList);
       if (new TextEncoder().encode(payload).length > 2800) throw new Error('This list is still too large for one QR code. Narrow the date range and try again.');
-      const data = await toDataURL(payload, { errorCorrectionLevel: 'L', margin: 1, width: 360 });
+      const data = await toDataURL(payload, { errorCorrectionLevel: 'L', margin: 3, width: 960 });
       setQrImage(data);
     } catch (error) {
       setMessage(`Could not make a QR code: ${error instanceof Error ? error.message : String(error)}`);
@@ -148,7 +148,7 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
       <button type="button" onClick={() => void onRemove(list.listId)}>Remove list</button>
     </article>)}
 
-    {qrImage && <div className="modal" role="dialog" aria-modal="true" aria-label="Your shopping list QR code">
+    {qrImage && <div className="modal shared-qr-modal" role="dialog" aria-modal="true" aria-label="Your shopping list QR code">
       <article className="shared-qr-dialog">
         <h2>Scan to add {ownList.sourceName}</h2>
         <p>{planDateRangeLabel(weekStartsOn)} · {ownItems.length} products</p>
