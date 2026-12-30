@@ -9,3 +9,7 @@ Generate the weekly plan as app-importable JSON only, following `src/schemas/mea
 For products, choose one canonical display name and one stable `productId` per distinct product. Reuse both consistently in every meal and day. Never assign one `productId` to different names or variants; give each distinct product its own ID. Keep the product category consistent for every use of an ID. Before saving, scan the full week for repeated IDs and confirm each maps to exactly one name and category.
 
 Personal preference files matching `*-preferences.md` and generated weekly plans matching `*-meal-prep-week-*.json` are private local files. Do not add them to version control. The generic `template-preferences.md` is tracked and contains no personal details.
+
+## App versioning
+
+The current app version starts at `0.1.0` and is shown in Settings. Before each future commit, increment only the patch number in both `package.json` and `package-lock.json`. Increment the minor version only when the user explicitly requests it. Keep the displayed version sourced from `package.json`.
