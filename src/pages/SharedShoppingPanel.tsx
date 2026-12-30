@@ -1,7 +1,7 @@
 import type { IScannerControls } from '@zxing/browser';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PRODUCT_CATEGORIES, type SharedShoppingList, type SharedShoppingProduct } from '../types/mealPlan';
-import { makeSharedShoppingQrPayload, parseSharedShoppingQrPayload } from '../services/sharedShopping';
+import { makeSharedShoppingQrPayloads, parseSharedShoppingQrPayload } from '../services/sharedShopping';
 import { planDateRangeLabel } from '../services/dates';
 
 type SharedShoppingPanelProps = {
@@ -14,12 +14,21 @@ type SharedShoppingPanelProps = {
 };
 
 type CombinedProduct = SharedShoppingProduct & { sources: string[] };
+type PendingBatchSet = {
+  transferId: string;
+  sourceName: string;
+  weekStartsOn: string;
+  batchCount: number;
+  batches: Record<number, SharedShoppingProduct[]>;
+};
 
 export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists, onImport, onRemove }: SharedShoppingPanelProps) {
   const [sourceName, setSourceName] = useState(() => localStorage.getItem('meal-prep-share-name') ?? 'My list');
-  const [qrImage, setQrImage] = useState('');
+  const [qrImages, setQrImages] = useState<string[]>([]);
+  const [qrIndex, setQrIndex] = useState(0);
   const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState('');
+  const [pendingBatches, setPendingBatches] = useState<Record<string, PendingBatchSet>>({});
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<IScannerControls>();
   const ownList = useMemo<SharedShoppingList>(() => ({
@@ -91,10 +100,11 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
     setMessage('');
     try {
       const { toDataURL } = await import('qrcode');
-      const payload = await makeSharedShoppingQrPayload(ownList);
-      if (new TextEncoder().encode(payload).length > 2800) throw new Error('This list is still too large for one QR code. Narrow the date range and try again.');
-      const data = await toDataURL(payload, { errorCorrectionLevel: 'L', margin: 3, width: 960 });
-      setQrImage(data);
+      const payloads = await makeSharedShoppingQrPayloads(ownList);
+      if (payloads.some(payload => new TextEncoder().encode(payload).length > 2800)) throw new Error('One batch is still too large for a QR code. Choose a shorter date range and try again.');
+      const images = await Promise.all(payloads.map(payload => toDataURL(payload, { errorCorrectionLevel: 'L', margin: 3, width: 960 })));
+      setQrImages(images);
+      setQrIndex(0);
     } catch (error) {
       setMessage(`Could not make a QR code: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -102,13 +112,30 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
 
   async function importQr(text: string) {
     try {
-      const incoming = await parseSharedShoppingQrPayload(text);
-      if (incoming.sourceId === ownSourceId) {
+      const batch = await parseSharedShoppingQrPayload(text);
+      if (batch.sourceId === ownSourceId) {
         setMessage('This is your own shopping list QR code. Scan the other person’s code instead.');
         return;
       }
-      await onImport(incoming);
-      setMessage(`Added or updated ${incoming.sourceName}’s list. Scanning it again will update this same list.`);
+      const existing = pendingBatches[batch.listId];
+      const pending = existing?.transferId === batch.transferId && existing.batchCount === batch.batchCount
+        ? existing
+        : { transferId: batch.transferId, sourceName: batch.sourceName, weekStartsOn: batch.weekStartsOn, batchCount: batch.batchCount, batches: {} };
+      const receivedBatches = { ...pending.batches, [batch.batchIndex]: batch.items };
+      const receivedCount = Object.keys(receivedBatches).length;
+      if (receivedCount < batch.batchCount) {
+        setPendingBatches(current => ({ ...current, [batch.listId]: { ...pending, batches: receivedBatches } }));
+        setMessage(`Received batch ${batch.batchIndex + 1} of ${batch.batchCount} from ${batch.sourceName}. Scan the remaining QR codes to add the list.`);
+        return;
+      }
+      const allItems = combineBatchItems(Array.from({ length: batch.batchCount }, (_, index) => receivedBatches[index] ?? []).flat());
+      await onImport({ listId: batch.listId, sourceId: batch.sourceId, sourceName: batch.sourceName, weekStartsOn: batch.weekStartsOn, items: allItems });
+      setPendingBatches(current => {
+        const next = { ...current };
+        delete next[batch.listId];
+        return next;
+      });
+      setMessage(`Added or updated ${batch.sourceName}’s list from ${batch.batchCount} QR code${batch.batchCount === 1 ? '' : 's'}.`);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     }
@@ -123,9 +150,13 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
     </label>
     <div className="shared-qr-actions">
       <button type="button" onClick={() => void showQr()}>Show my QR code</button>
-      <button type="button" onClick={() => { setMessage(''); setScanning(true); }}>Scan a list</button>
+      <button type="button" onClick={() => { setMessage(''); setScanning(true); }}>{Object.keys(pendingBatches).length > 0 ? 'Scan next batch' : 'Scan a list'}</button>
     </div>
     {message && <p className="shared-message" role="status">{message}</p>}
+    {Object.entries(pendingBatches).map(([listId, pending]) => <p className="shared-message" key={listId}>
+      {pending.sourceName}: {Object.keys(pending.batches).length} of {pending.batchCount} QR codes received.
+      <button type="button" className="discard-batches" onClick={() => setPendingBatches(current => { const next = { ...current }; delete next[listId]; return next; })}>Discard partial list</button>
+    </p>)}
 
     <h3>Combined shopping list</h3>
     {groups.length === 0 && <p>No products are needed in these lists.</p>}
@@ -148,12 +179,18 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
       <button type="button" onClick={() => void onRemove(list.listId)}>Remove list</button>
     </article>)}
 
-    {qrImage && <div className="modal shared-qr-modal" role="dialog" aria-modal="true" aria-label="Your shopping list QR code">
+    {qrImages.length > 0 && <div className="modal shared-qr-modal" role="dialog" aria-modal="true" aria-label="Your shopping list QR code">
       <article className="shared-qr-dialog">
         <h2>Scan to add {ownList.sourceName}</h2>
-        <p>{planDateRangeLabel(weekStartsOn)} · {ownItems.length} products</p>
-        <img src={qrImage} alt={`QR code for ${ownList.sourceName}’s shopping list`} />
-        <button type="button" onClick={() => setQrImage('')}>Done</button>
+        <p>{planDateRangeLabel(weekStartsOn)} · QR {qrIndex + 1} of {qrImages.length}</p>
+        <img src={qrImages[qrIndex]} alt={`QR code ${qrIndex + 1} of ${qrImages.length} for ${ownList.sourceName}’s shopping list`} />
+        {qrImages.length > 1 && <div className="qr-batch-controls">
+          <button type="button" disabled={qrIndex === 0} onClick={() => setQrIndex(index => index - 1)}>Previous</button>
+          <span>{Math.min(6, Math.max(0, ownItems.length - qrIndex * 6))} products</span>
+          <button type="button" disabled={qrIndex === qrImages.length - 1} onClick={() => setQrIndex(index => index + 1)}>Next</button>
+        </div>}
+        <p className="qr-batch-hint">Have the other phone scan every QR code. The order does not matter.</p>
+        <button type="button" onClick={() => setQrImages([])}>Done</button>
       </article>
     </div>}
     {scanning && <div className="modal" role="dialog" aria-modal="true" aria-label="Scan a shopping list QR code">
@@ -164,6 +201,18 @@ export function SharedShoppingPanel({ ownItems, ownSourceId, weekStartsOn, lists
       </article>
     </div>}
   </section>;
+}
+
+function combineBatchItems(items: SharedShoppingProduct[]) {
+  const combined = new Map<string, SharedShoppingProduct>();
+  for (const item of items) {
+    const existing = combined.get(item.productId);
+    if (existing) {
+      existing.quantity += item.quantity;
+      existing.dates = [...new Set([...existing.dates, ...item.dates])].sort();
+    } else combined.set(item.productId, { ...item, dates: [...item.dates] });
+  }
+  return [...combined.values()];
 }
 
 function formatQuantity(quantity: number) {

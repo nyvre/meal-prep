@@ -4,6 +4,17 @@ import { PRODUCT_CATEGORIES, type SharedShoppingList, type SharedShoppingProduct
 const payloadType = 'meal-prep-shared-shopping';
 const validUnits: Unit[] = ['g', 'kg', 'ml', 'l', 'pcs', 'tsp', 'tbsp'];
 
+export type SharedShoppingQrBatch = {
+  listId: string;
+  sourceId: string;
+  sourceName: string;
+  weekStartsOn: string;
+  transferId: string;
+  batchIndex: number;
+  batchCount: number;
+  items: SharedShoppingProduct[];
+};
+
 export function getShareDeviceId() {
   const key = 'meal-prep-share-device-id';
   let id = localStorage.getItem(key);
@@ -14,44 +25,58 @@ export function getShareDeviceId() {
   return id;
 }
 
-export async function makeSharedShoppingQrPayload(list: SharedShoppingList) {
+export async function makeSharedShoppingQrPayloads(list: SharedShoppingList, itemsPerBatch = 6) {
   const { strToU8, zlibSync } = await import('fflate');
-  const compact = {
-    t: payloadType,
-    v: 1,
-    l: list.listId,
-    s: list.sourceId,
-    n: list.sourceName,
-    w: list.weekStartsOn,
-    i: list.items.map(item => [
-      item.productId,
-      item.quantity,
-      item.unit,
-      item.dates,
-      PRODUCT_BY_ID.has(item.productId) ? undefined : item.name,
-      PRODUCT_BY_ID.has(item.productId) ? undefined : item.category,
-    ]),
-  };
-  const compressed = zlibSync(strToU8(JSON.stringify(compact)), { level: 9 });
-  return `MPZ1.${toBase64Url(compressed)}`;
+  const transferId = crypto.randomUUID();
+  const chunks: SharedShoppingProduct[][] = [];
+  for (let index = 0; index < list.items.length; index += itemsPerBatch) chunks.push(list.items.slice(index, index + itemsPerBatch));
+  if (chunks.length === 0) chunks.push([]);
+
+  return chunks.map((items, batchIndex) => {
+    const compact = {
+      t: payloadType,
+      v: 2,
+      l: list.listId,
+      s: list.sourceId,
+      n: list.sourceName,
+      w: list.weekStartsOn,
+      x: transferId,
+      b: batchIndex,
+      c: chunks.length,
+      i: items.map(item => [
+        item.productId,
+        item.quantity,
+        item.unit,
+        item.dates,
+        PRODUCT_BY_ID.has(item.productId) ? undefined : item.name,
+        PRODUCT_BY_ID.has(item.productId) ? undefined : item.category,
+      ]),
+    };
+    const compressed = zlibSync(strToU8(JSON.stringify(compact)), { level: 9 });
+    return `MPZ1.${toBase64Url(compressed)}`;
+  });
 }
 
-export async function parseSharedShoppingQrPayload(text: string): Promise<Omit<SharedShoppingList, 'importedAt' | 'updatedAt'>> {
+export async function parseSharedShoppingQrPayload(text: string): Promise<SharedShoppingQrBatch> {
   let json = text;
   if (text.startsWith('MPZ1.')) {
     const { strFromU8, unzlibSync } = await import('fflate');
     json = strFromU8(unzlibSync(fromBase64Url(text.slice(5))));
   }
   const value: unknown = JSON.parse(json);
-  if (!isRecord(value) || (value.type ?? value.t) !== payloadType || (value.version !== 1 && value.v !== 1)) throw new Error('This QR code is not a supported Meal Prep shopping list.');
+  if (!isRecord(value) || (value.type ?? value.t) !== payloadType || (value.version !== 1 && value.v !== 1 && value.v !== 2)) throw new Error('This QR code is not a supported Meal Prep shopping list.');
   const listId = value.listId ?? value.l;
   const sourceId = value.sourceId ?? value.s;
   const sourceName = value.sourceName ?? value.n;
   const weekStartsOn = value.weekStartsOn ?? value.w;
   const rawItems = value.items ?? value.i;
+  const batchIndex = value.b ?? 0;
+  const batchCount = value.c ?? 1;
+  const transferId = value.x ?? listId;
   if (typeof listId !== 'string' || typeof sourceId !== 'string' || typeof sourceName !== 'string') throw new Error('The shopping list QR code is missing its source details.');
   if (typeof weekStartsOn !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(weekStartsOn)) throw new Error('The shopping list QR code has an invalid week date.');
-  if (listId !== `${sourceId}:${weekStartsOn}`) throw new Error('The QR code has an invalid list identity.');
+  if (listId !== `${sourceId}:${weekStartsOn}` || typeof transferId !== 'string') throw new Error('The QR code has an invalid list identity.');
+  if (!Number.isInteger(batchIndex) || !Number.isInteger(batchCount) || (batchIndex as number) < 0 || (batchCount as number) < 1 || (batchIndex as number) >= (batchCount as number) || (batchCount as number) > 100) throw new Error('The QR code has invalid batch numbers.');
   if (!Array.isArray(rawItems)) throw new Error('The shopping list QR code has no product list.');
 
   const products = new Map<string, SharedShoppingProduct>();
@@ -88,6 +113,9 @@ export async function parseSharedShoppingQrPayload(text: string): Promise<Omit<S
     sourceId,
     sourceName: sourceName.slice(0, 60),
     weekStartsOn,
+    transferId,
+    batchIndex: batchIndex as number,
+    batchCount: batchCount as number,
     items: [...products.values()],
   };
 }
